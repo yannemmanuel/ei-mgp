@@ -38,6 +38,17 @@ describe("Chaque destination existe", () => {
 });
 
 describe("Filtrage par permission", () => {
+  it('conserve le Plan d’actions dans Pilotage pour les lecteurs historiques des actions', () => {
+    const utilisateur = utilisateurAvecRoles('charge_securite');
+    const pilotage = navigationPour(utilisateur).find((section) => section.titre === 'Pilotage');
+    expect(pilotage?.liens.some((lien) => lien.href === '/plan-actions' && lien.libelle === 'Plan d’actions')).toBe(true);
+  });
+
+  it('ne propose pas le PA à un compte sans aucun droit de consultation des actions ou du PA', () => {
+    const liens = navigationPour(utilisateurAvecRoles('agent_relais')).flatMap((section) => section.liens);
+    expect(liens.some((lien) => lien.href === '/plan-actions')).toBe(false);
+  });
+
   it("n’expose à aucun rôle une destination qu’il ne peut pas ouvrir", () => {
     // Le masquage n'est PAS le contrôle d'accès — chaque page revérifie — mais proposer une
     // impasse reste un défaut d'interface.

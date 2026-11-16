@@ -38,6 +38,7 @@ export function BoutonSupprimer({
 }) {
   const [etat, envoyer, enCours] = useActionState(action, ETAT);
   const [arme, setArme] = useState(false);
+  const [refusAnnule, setRefusAnnule] = useState<EtatSuppression | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -46,11 +47,11 @@ export function BoutonSupprimer({
   }, [etat, router]);
 
   return (
-    <span className="inline-flex flex-col items-end gap-1">
+    <span className="inline-flex min-w-0 max-w-full flex-col items-end gap-1">
       {arme ? (
-        <form action={envoyer} className="inline-flex items-center gap-2">
+        <form action={envoyer} className="inline-flex max-w-full flex-wrap items-center justify-end gap-2">
           <input type="hidden" name="id" value={id} />
-          <span className="text-caption text-muted-foreground">
+          <span className="min-w-0 text-caption text-muted-foreground [overflow-wrap:anywhere]">
             Supprimer « {nom} » ?
           </span>
           <Button
@@ -65,7 +66,10 @@ export function BoutonSupprimer({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => setArme(false)}
+            onClick={() => {
+              setRefusAnnule(etat);
+              setArme(false);
+            }}
             disabled={enCours}
           >
             Annuler
@@ -78,13 +82,13 @@ export function BoutonSupprimer({
       )}
 
       {/*
-        Le refus s'affiche SOUS le bouton, et il y reste.
+        Le refus reste lisible sous la confirmation jusqu'à son annulation.
 
         C'est le message qui nomme ce qui cite la ligne — « 30 dossiers » — et renvoie vers la
         désactivation. Le réduire à une alerte fugace priverait le refus de la moitié qui sert.
       */}
-      {etat.erreur && (
-        <span className="max-w-xs text-right text-caption text-destructive">
+      {arme && etat !== refusAnnule && etat.erreur && (
+        <span role="alert" className="max-w-full text-right text-caption text-destructive [overflow-wrap:anywhere] sm:max-w-xs">
           {etat.erreur}
         </span>
       )}

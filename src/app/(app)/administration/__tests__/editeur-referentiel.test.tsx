@@ -4,6 +4,11 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EtatFormulaire, LigneReferentiel } from "../editeur-referentiel";
 
+vi.mock('@/lib/prisma', () => ({ prisma: {
+  notifications: { findMany: async () => [] },
+  audit_logs: { findFirst: async () => null, deleteMany: async () => ({ count: 0 }) },
+} }))
+
 /**
  * L'éditeur commun aux référentiels, exercé dans un vrai DOM.
  *
@@ -33,6 +38,35 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 const { EditeurReferentiel } = await import("../editeur-referentiel");
 
 afterEach(cleanup);
+
+describe('Rattachement conservé lors d’un ajout', () => {
+  it('ne propose pas d’annuler ou fermer un enregistrement déjà en cours', async () => {
+    let terminer!: (etat: EtatFormulaire) => void
+    const attente = new Promise<EtatFormulaire>((resolve) => { terminer = resolve })
+    const clavier = userEvent.setup()
+    render(<EditeurReferentiel titre="Communes" colonnes={['Commune']} lignes={[]}
+      champs={[{ type: 'texte', nom: 'libelle', libelle: 'Commune' }]}
+      action={async () => attente} creationPossible />)
+    await clavier.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await clavier.type(screen.getByLabelText('Commune'), 'Commune test')
+    await clavier.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect((screen.getByRole('button', { name: 'Annuler' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Fermer le formulaire' }) as HTMLButtonElement).disabled).toBe(true)
+    terminer({})
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Annuler' }) as HTMLButtonElement).disabled).toBe(false))
+  })
+
+  it('permet de choisir un groupe vide et le préremplit dans le formulaire', async () => {
+    const clavier = userEvent.setup();
+    render(<EditeurReferentiel titre="Communes" colonnes={['Région', 'Commune']} lignes={[]}
+      champs={[{ type: 'liste', nom: 'regionId', libelle: 'Région', options: [{ valeur: '42', libelle: 'Région sans commune' }] }, { type: 'texte', nom: 'libelle', libelle: 'Commune' }]}
+      champGroupe="regionId" optionsGroupes={[{ valeur: '42', libelle: 'Région sans commune' }]}
+      action={inerte} creationPossible libelleCreation="Ajouter une commune" />);
+    await clavier.selectOptions(screen.getByRole('combobox', { name: 'Filtrer communes' }), '42');
+    await clavier.click(screen.getByRole('button', { name: 'Ajouter une commune' }));
+    expect((screen.getByLabelText('Région') as HTMLSelectElement).value).toBe('42');
+  });
+});
 
 const LIGNES: LigneReferentiel[] = [
   {

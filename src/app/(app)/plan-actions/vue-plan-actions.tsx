@@ -22,7 +22,7 @@ import {
 import { EnTetePage } from "@/components/layout/en-tete-page";
 import { Pagination } from "@/components/layout/pagination";
 import { exigerUtilisateur } from "@/server/auth";
-import { aPermission } from "@/server/authz";
+import { aUnePermissionParmi, PERMISSIONS_PLAN_ACTIONS } from "@/server/authz";
 import type { StatutAction } from "@/server/services/action-corrective/action-corrective";
 import {
   joursAvantEcheance,
@@ -55,7 +55,7 @@ export async function VuePlanActions({
 }) {
   const utilisateur = await exigerUtilisateur();
 
-  if (!aPermission(utilisateur, 'plan_actions.view')) {
+  if (!aUnePermissionParmi(utilisateur, PERMISSIONS_PLAN_ACTIONS)) {
     redirect("/acces-refuse?droit=plan_actions.view");
   }
 
@@ -66,6 +66,7 @@ export async function VuePlanActions({
   };
 
   const filtres = {
+    recherche: lire('recherche'),
     statut: lire("statut"),
     responsable: lire("responsable"),
     parcoursId: lire("parcoursId"),
@@ -145,7 +146,16 @@ export async function VuePlanActions({
     { type: "date", cle: "echeanceFin", libelle: "Jusqu’au" },
   ];
 
-  const filtree = champs.some((c) => filtres[c.cle as keyof typeof filtres]);
+  const essentielle = lire('affichage') === 'essentiel';
+  const lienAffichage = (affichage: string) => {
+    const query = new URLSearchParams();
+    for (const [cle, valeur] of Object.entries(params)) {
+      if (typeof valeur === 'string') query.set(cle, valeur);
+    }
+    query.set('affichage', affichage);
+    return `/plan-actions?${query}`;
+  };
+  const filtree = Boolean(filtres.recherche) || champs.some((c) => filtres[c.cle as keyof typeof filtres]);
 
   return (
     <div className="space-y-5">
@@ -154,6 +164,16 @@ export async function VuePlanActions({
         lede="Vue d’ensemble des actions correctives par CSST et direction, classées par échéance."
         compteur={`${resultat.total} ${resultat.total > 1 ? "actions" : "action"}`}
       />
+
+      <form action="/plan-actions" method="get" className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">
+        {Object.entries(params).filter(([cle, valeur]) => cle !== 'recherche' && cle !== 'page' && typeof valeur === 'string').map(([cle, valeur]) => <input key={cle} type="hidden" name={cle} value={String(valeur)} />)}
+        <div className="min-w-0 basis-full sm:basis-48 sm:flex-1">
+          <label htmlFor="recherche-pa" className="text-xs font-semibold text-secondary-700">Rechercher une action ou un dossier</label>
+          <input key={filtres.recherche ?? ''} id="recherche-pa" type="search" name="recherche" defaultValue={filtres.recherche} placeholder="Référence du dossier ou intitulé de l’action…" className="mt-1 min-h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+        </div>
+        <button type="submit" className="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Rechercher</button>
+        {filtres.recherche && <Link href={{ pathname: '/plan-actions', query: Object.fromEntries(Object.entries(params).filter(([cle, valeur]) => cle !== 'recherche' && cle !== 'page' && typeof valeur === 'string')) }} className="min-h-10 rounded-lg border px-3 py-2 text-sm hover:bg-muted">Effacer la recherche</Link>}
+      </form>
 
       {/*
         ⚠️ Plus de bascule « Les miennes » : le responsable est saisi à la main et n'est plus
@@ -164,6 +184,16 @@ export async function VuePlanActions({
         champs={champs}
         valeurs={filtres}
       />
+
+      <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
+        <p className="max-w-xl text-xs text-muted-foreground">{essentielle ? 'Lecture rapide : actions, responsables, échéances, avancement et efficacité. Les autres informations restent disponibles dans la vue complète.' : 'Toutes les colonnes du plan d’actions. Référence et déclarant restent figés pendant le défilement.'}</p>
+        <nav aria-label="Présentation du plan d’actions" className="flex shrink-0 gap-1 rounded-xl border bg-card p-1 text-sm">
+          {[['complet', 'Vue complète'], ['essentiel', 'Vue essentielle']].map(([cle, libelle]) => {
+            const actif = essentielle === (cle === 'essentiel');
+            return <Link key={cle} href={lienAffichage(cle)} scroll={false} aria-current={actif ? 'page' : undefined} className={`rounded-lg px-3 py-2 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${actif ? 'bg-primary-50 text-primary-800' : 'text-secondary-600 hover:bg-muted'}`}>{libelle}</Link>;
+          })}
+        </nav>
+      </div>
 
       {resultat.actions.length === 0 ? (
         <Card className="overflow-hidden p-0">
@@ -293,10 +323,10 @@ export async function VuePlanActions({
                   <TableHead className="sticky left-36 z-30 w-44 min-w-44 max-w-44 border-r border-border bg-secondary-50 shadow-[6px_0_10px_-8px_rgba(18,33,59,0.45)]">
                     Déclarant
                   </TableHead>
-                  <TableHead>CSST / Direction</TableHead>
+                  {!essentielle && <><TableHead>CSST / Direction</TableHead>
                   <TableHead>Catégorie</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead>Famille de risque</TableHead>
+                  <TableHead>Famille de risque</TableHead></>}
                   <TableHead>Action corrective</TableHead>
                   <TableHead>Responsable</TableHead>
                   <TableHead>Délai</TableHead>
@@ -328,7 +358,7 @@ export async function VuePlanActions({
                           {action.declarant}
                         </span>
                       </TableCell>
-                      <TableCell className="max-w-56 whitespace-normal text-sm">
+                      {!essentielle && <><TableCell className="max-w-56 whitespace-normal text-sm">
                         <span className="block font-medium">
                           {action.dossiers.sites?.libelle ?? "Sans CSST"}
                         </span>
@@ -346,14 +376,14 @@ export async function VuePlanActions({
                       </TableCell>
                       <TableCell className="max-w-48 whitespace-normal text-sm">
                         {action.dossiers.familles_risque?.libelle ?? "—"}
-                      </TableCell>
+                      </TableCell></>}
                       <TableCell className="max-w-64 whitespace-normal">
                         <span className="block font-medium text-secondary-900">
                           {action.intitule}
                         </span>
-                        <span className="line-clamp-2 text-caption text-muted-foreground">
+                        {!essentielle && <span className="line-clamp-2 text-caption text-muted-foreground">
                           {action.description}
-                        </span>
+                        </span>}
                       </TableCell>
                       <TableCell className="text-sm">
                         {action.responsable_nom ?? action.users?.name ?? "—"}

@@ -1,6 +1,46 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { clauseFiltre, type FiltreReporting } from './filtre'
+import type { LigneHistoriqueMensuel } from './statistiques-mensuelles'
+
+/** Tendances par mois de déclaration, calculées dans le périmètre du tableau de bord. */
+export async function tendancesMensuelles(filtre: FiltreReporting): Promise<LigneHistoriqueMensuel[]> {
+  const fin = filtre.periodeFin ?? new Date()
+  const debut = new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth() - 11, 1))
+  const apresDernierMois = new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth() + 1, 1))
+  const conditions = conditionsSql(filtre)
+  const lignes = await prisma.$queryRaw<{
+    periode: Date; total: bigint; cloturees: bigint; resolues: bigint; delai: number | null
+  }[]>`
+    SELECT date_trunc('month', created_at) AS periode,
+           COUNT(*) AS total,
+           COUNT(*) FILTER (WHERE date_cloture IS NOT NULL) AS cloturees,
+           COUNT(*) FILTER (WHERE statut_id IN (
+             SELECT id FROM ei_mgp.statuts_dossier WHERE code IN ('resolu', 'cloture')
+           )) AS resolues,
+           AVG(EXTRACT(EPOCH FROM (date_cloture - created_at)) / 86400)
+             FILTER (WHERE date_cloture IS NOT NULL) AS delai
+    FROM ei_mgp.dossiers
+    WHERE created_at >= ${debut} AND created_at < ${apresDernierMois}
+    ${conditions}
+    GROUP BY date_trunc('month', created_at)
+    ORDER BY periode ASC
+  `
+  if (lignes.length === 0) return []
+  const parMois = new Map(lignes.map((ligne) => [ligne.periode.toISOString().slice(0, 10), ligne]))
+  return Array.from({ length: 12 }, (_, index) => {
+    const periode = new Date(Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth() + index, 1)).toISOString().slice(0, 10)
+    const ligne = parMois.get(periode)
+    const total = Number(ligne?.total ?? 0)
+    return {
+      periode,
+      total,
+      cloturees: Number(ligne?.cloturees ?? 0),
+      delaiMoyen: ligne?.delai == null ? null : arrondir(Number(ligne.delai)),
+      tauxResolution: total === 0 ? null : arrondir(Number(ligne!.resolues) / total * 100),
+    }
+  })
+}
 
 /**
  * EX-REP-03 : indicateurs du tableau de bord — port de `App\Services\Reporting\IndicateurService`.
@@ -284,7 +324,7 @@ export type Indicateurs = {
   parFamilleRisque: LigneRepartition[]
 }
 
-export async function calculerIndicateurs(filtre: FiltreReporting): Promise<Indicateurs> {
+export async function calculerIndicateurs(filtre: FiltreReporting, options: { repartitions?: boolean } = {}): Promise<Indicateurs> {
   const where = clauseFiltre(filtre)
 
   /*
@@ -302,10 +342,10 @@ export async function calculerIndicateurs(filtre: FiltreReporting): Promise<Indi
         where: { ...where, statuts_dossier: { is_terminal: true } },
       }),
       delaiMoyenJours(filtre),
-      repartitionParParcours(filtre),
-      repartitionParStatut(filtre),
-      repartitionParGravite(filtre),
-      repartitionParFamilleRisque(filtre),
+      options.repartitions === false ? Promise.resolve([]) : repartitionParParcours(filtre),
+      options.repartitions === false ? Promise.resolve([]) : repartitionParStatut(filtre),
+      options.repartitions === false ? Promise.resolve([]) : repartitionParGravite(filtre),
+      options.repartitions === false ? Promise.resolve([]) : repartitionParFamilleRisque(filtre),
     ])
 
   return {

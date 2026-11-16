@@ -1,5 +1,5 @@
 import type { Permission } from '@/server/authz'
-import { aUnePermissionParmi, type UtilisateurAutorise } from '@/server/authz'
+import { aUnePermissionParmi, PERMISSIONS_PLAN_ACTIONS, type UtilisateurAutorise } from '@/server/authz'
 
 /**
  * Structure de navigation du back-office.
@@ -65,7 +65,7 @@ const SECTIONS: readonly SectionNavigation[] = [
   {
     titre: 'Pilotage',
     liens: [
-      { libelle: 'Plan d’actions', href: '/plan-actions', icone: 'clipboard', permissions: ['plan_actions.view'] },
+      { libelle: 'Plan d’actions', href: '/plan-actions', icone: 'clipboard', permissions: PERMISSIONS_PLAN_ACTIONS },
       { libelle: 'Administration', href: '/administration', icone: 'cog', permissions: PERMISSIONS_ADMINISTRATION },
       { libelle: 'Audit', href: '/audit', icone: 'shield', permissions: ['audit.view'] },
     ],

@@ -53,7 +53,7 @@ import {
 } from "@/server/services/dossier/suivi-ei";
 import { transitionsManuelles } from "@/server/services/dossier/workflow";
 import { FilAriane } from "@/components/layout/fil-ariane";
-import { SommaireDossier, type SectionDossier } from "./sommaire";
+import { NavigationDossier } from "./navigation-dossier";
 import { BlocSuiviEi } from "./bloc-suivi-ei";
 import { PanneauActions } from "./panneau-actions";
 import { PanneauInvestigations } from "./panneau-investigations";
@@ -96,8 +96,12 @@ function tonGravite(niveau: number): TonStatut {
 
 export default async function PageDossier({
   params,
+  searchParams,
 }: PageProps<"/dossiers/[id]">) {
   const { id } = await params;
+  const recherche = await searchParams;
+  const vueDemandee = typeof recherche.vue === 'string' ? recherche.vue : 'ensemble';
+  const vue = ['ensemble', 'traitement', 'documents', 'echanges', 'historique'].includes(vueDemandee) ? vueDemandee : 'ensemble';
   const utilisateur = await exigerUtilisateur();
 
   const dossier = await chargerFiche(utilisateur, id);
@@ -275,10 +279,8 @@ export default async function PageDossier({
       }))
     : [];
 
-  // Parité avec `MessagerieDossier::mount()` : ouvrir le dossier vaut lecture des messages du
-  // déclarant. C'est une écriture pendant le rendu, assumée — la page est dynamique (elle lit la
-  // session) et l'opération est idempotente : la relire ne change plus rien.
-  if (messages.length > 0) {
+  // Ne pas marquer comme lus les messages d’une vue qui n’a pas été ouverte.
+  if (vue === 'echanges' && messages.length > 0) {
     await marquerMessagesLus(id, "agent");
   }
 
@@ -325,36 +327,6 @@ export default async function PageDossier({
         null ||
         dossier.poste_declarant !== null));
 
-  const sections: SectionDossier[] = [
-    { id: "description", libelle: "Description" },
-    ...(aUnRattachement
-      ? [{ id: "rattachement", libelle: "Rattachement" }]
-      : []),
-    ...(dossier.declaration_identites
-      ? [{ id: "identite", libelle: "Identité" }]
-      : []),
-    { id: "pieces-jointes", libelle: "Pièces jointes", nombre: pieces.length },
-    {
-      id: "investigations",
-      libelle: "Investigations",
-      nombre: investigationsVues.length,
-    },
-    {
-      id: "actions-correctives",
-      libelle: "Actions correctives",
-      nombre: actionsVues.length,
-    },
-    ...(peutVoirMessagerie(utilisateur, contexteDossier)
-      ? [
-          {
-            id: "messagerie",
-            libelle: "Messagerie",
-            nombre: messagesVus.length,
-          },
-        ]
-      : []),
-    { id: "historique", libelle: "Historique", nombre: historique.length },
-  ];
 
   return (
     <div className="space-y-5">
@@ -437,7 +409,7 @@ export default async function PageDossier({
         </div>
       </Card>
 
-      {suivi !== null && (
+      {suivi !== null && (vue === 'ensemble' || vue === 'traitement') && (
         <BlocSuiviEi
           enCharge={enCharge.map((c) => c.nom)}
           gravite={dossier.niveaux_gravite?.libelle ?? null}
@@ -455,13 +427,14 @@ export default async function PageDossier({
         />
       )}
 
-      <SommaireDossier sections={sections} />
+      <NavigationDossier vue={vue} documents={pieces.length} echanges={messagesVus.length} peutVoirEchanges={peutVoirMessagerie(utilisateur, contexteDossier)} planActionsAccessible={aPermission(utilisateur, 'plan_actions.view')} />
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+      <div className={`grid gap-5 ${vue === 'traitement' ? 'lg:grid-cols-3' : ''}`}>
+        <div className={`space-y-5 ${vue === 'traitement' ? 'lg:col-span-2' : ''}`}>
+          {vue === 'echanges' && !peutVoirMessagerie(utilisateur, contexteDossier) && <Alert><AlertDescription>La messagerie de ce dossier n’est pas accessible à votre rôle. Consultez les autres vues du dossier.</AlertDescription></Alert>}
           {/* `scroll-mt` compense la barre supérieure et le sommaire, tous deux collants : sans
               lui, l'ancre dépose le titre de section DERRIÈRE eux. */}
-          <section id="description" className="scroll-mt-28">
+          {vue === 'ensemble' && <section id="description" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="text-h3">Description</CardTitle>
@@ -577,7 +550,7 @@ export default async function PageDossier({
                 </dl>
               </CardContent>
             </Card>
-          </section>
+          </section>}
 
           {/*
             Qui a déclaré, et pour qui.
@@ -588,7 +561,7 @@ export default async function PageDossier({
             l'instruction sans rien révéler de l'un ni de l'autre. Le bloc suivant, lui, porte
             l'identité et n'est pas même chargé pour qui n'y a pas droit.
           */}
-          {aUnRattachement && (
+          {vue === 'ensemble' && aUnRattachement && (
             <section id="rattachement" className="scroll-mt-28">
               <Card>
                 <CardHeader>
@@ -660,7 +633,7 @@ export default async function PageDossier({
 
           {/* RG-06 / acteurs.md : l'identité n'est même pas chargée pour un rôle qui n'y a pas
               droit — elle ne peut donc pas fuiter par un oubli d'affichage. */}
-          {dossier.declaration_identites && (
+          {vue === 'ensemble' && dossier.declaration_identites && (
             <section id="identite" className="scroll-mt-28">
               <Card>
                 <CardHeader>
@@ -701,7 +674,7 @@ export default async function PageDossier({
             </section>
           )}
 
-          {dossier.identiteMasquee && (
+          {vue === 'ensemble' && dossier.identiteMasquee && (
             <Alert>
               <AlertDescription>
                 Les données nominatives de ce dossier ne sont pas accessibles à
@@ -710,7 +683,7 @@ export default async function PageDossier({
             </Alert>
           )}
 
-          <section id="pieces-jointes" className="scroll-mt-28">
+          {vue === 'documents' && <section id="pieces-jointes" className="scroll-mt-28">
             <PanneauPiecesJointes
               pieces={pieces.map((p) => ({
                 id: p.id,
@@ -719,9 +692,9 @@ export default async function PageDossier({
                 tailleOctets: Number(p.taille_octets),
               }))}
             />
-          </section>
+          </section>}
 
-          <section id="investigations" className="scroll-mt-28">
+          {vue === 'traitement' && <section id="investigations" className="scroll-mt-28">
             <PanneauInvestigations
               dossierId={id}
               investigations={investigationsVues}
@@ -731,9 +704,9 @@ export default async function PageDossier({
               })}
               dossierEnInvestigation={dossier.statutCode === "en_investigation"}
             />
-          </section>
+          </section>}
 
-          <section id="actions-correctives" className="scroll-mt-28">
+          {(vue === 'ensemble' || vue === 'traitement') && <section id="actions-correctives" className="scroll-mt-28">
             <PanneauActionsCorrectives
               dossierId={id}
               actions={actionsVues}
@@ -747,9 +720,9 @@ export default async function PageDossier({
                 dossier.statutCode === "resolu"
               }
             />
-          </section>
+          </section>}
 
-          {peutVoirMessagerie(utilisateur, contexteDossier) && (
+          {vue === 'echanges' && peutVoirMessagerie(utilisateur, contexteDossier) && (
             <section id="messagerie" className="scroll-mt-28">
               <PanneauMessagerie
                 dossierId={id}
@@ -759,7 +732,7 @@ export default async function PageDossier({
             </section>
           )}
 
-          <section id="historique" className="scroll-mt-28">
+          {vue === 'historique' && <section id="historique" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="text-h3">Historique</CardTitle>
@@ -816,12 +789,12 @@ export default async function PageDossier({
                 </ol>
               </CardContent>
             </Card>
-          </section>
+          </section>}
         </div>
 
         {/* Colonne d'actions collante : sur un dossier long, changer de statut ne doit pas
             imposer de remonter en haut de page. */}
-        <div className="lg:sticky lg:top-28 lg:self-start">
+        {vue === 'traitement' && <div className="order-first lg:order-last lg:sticky lg:top-28 lg:self-start">
           <PanneauActions
             dossierId={id}
             statutCode={dossier.statutCode}
@@ -876,7 +849,7 @@ export default async function PageDossier({
             }}
             contentieux={dossier.contentieux}
           />
-        </div>
+        </div>}
       </div>
     </div>
   );

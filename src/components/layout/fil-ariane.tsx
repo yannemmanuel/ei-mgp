@@ -14,12 +14,12 @@ export function FilAriane({ mailles }: { mailles: readonly MailleAriane[] }) {
           const derniere = index === mailles.length - 1
 
           return (
-            <li key={`${maille.libelle}-${index}`} className="flex items-center gap-1.5">
-              {index > 0 && <ChevronRight className="h-3 w-3 text-secondary-300" aria-hidden />}
+            <li key={`${maille.libelle}-${index}`} className="flex min-w-0 max-w-full items-center gap-1.5 [overflow-wrap:anywhere]">
+              {index > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-secondary-300" aria-hidden />}
               {maille.href && !derniere ? (
                 <Link
                   href={maille.href}
-                  className="rounded-md px-1 py-0.5 font-medium transition-colors hover:text-secondary-900 hover:bg-secondary-100/60"
+                  className="min-w-0 rounded-md px-1 py-0.5 font-medium transition-colors hover:text-secondary-900 hover:bg-secondary-100/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {maille.libelle}
                 </Link>

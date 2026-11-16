@@ -41,16 +41,17 @@ export default async function PageConservation({
 }: PageProps<"/administration/conservation">) {
   await exigerPermission("users.manage");
   const params = await searchParams;
+  const vueRetirees = params.vue === 'retirees' || (params.vue !== 'regles' && Boolean(params.recherche || params.page));
   const recherche =
     typeof params.recherche === "string" ? params.recherche.trim() : "";
   const pageDemandee =
     typeof params.page === "string" ? Number(params.page) : 1;
   const [politique, retirees] = await Promise.all([
-    lirePolitiqueSuppression(),
-    listerDeclarationsRetirees(
+    vueRetirees ? Promise.resolve(null) : lirePolitiqueSuppression(),
+    vueRetirees ? listerDeclarationsRetirees(
       recherche,
       Number.isInteger(pageDemandee) && pageDemandee > 0 ? pageDemandee : 1,
-    ),
+    ) : Promise.resolve(null),
   ]);
 
   return (
@@ -63,9 +64,13 @@ export default async function PageConservation({
           { libelle: "Conservation" },
         ]}
       />
-      <FormulaireConservation {...politique} />
+      <nav aria-label="Conservation des données" className="flex flex-wrap gap-1 rounded-xl border bg-card p-1">
+        <Link href="/administration/conservation?vue=regles" aria-current={!vueRetirees ? 'page' : undefined} className={`min-h-10 rounded-lg px-4 py-2.5 text-sm font-semibold ${!vueRetirees ? 'bg-primary-50 text-primary-800' : 'text-secondary-600 hover:bg-muted'}`}>Règles de conservation</Link>
+        <Link href="/administration/conservation?vue=retirees" aria-current={vueRetirees ? 'page' : undefined} className={`min-h-10 rounded-lg px-4 py-2.5 text-sm font-semibold ${vueRetirees ? 'bg-primary-50 text-primary-800' : 'text-secondary-600 hover:bg-muted'}`}>Déclarations retirées</Link>
+      </nav>
+      {politique && <FormulaireConservation {...politique} />}
 
-      <section className="space-y-4" aria-labelledby="declarations-retirees">
+      {retirees && <section className="space-y-4" aria-labelledby="declarations-retirees">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -85,6 +90,7 @@ export default async function PageConservation({
           </div>
 
           <form method="get" className="flex w-full gap-2 sm:w-auto">
+            <input type="hidden" name="vue" value="retirees" />
             <div className="relative min-w-0 flex-1 sm:w-72">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -104,7 +110,7 @@ export default async function PageConservation({
             {recherche && (
               <Button
                 variant="ghost"
-                render={<Link href="/administration/conservation" />}
+                render={<Link href="/administration/conservation?vue=retirees" />}
               >
                 Effacer
               </Button>
@@ -231,7 +237,7 @@ export default async function PageConservation({
             />
           </>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

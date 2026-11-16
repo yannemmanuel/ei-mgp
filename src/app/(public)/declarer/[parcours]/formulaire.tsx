@@ -150,7 +150,10 @@ export function FormulaireDeclaration({
    * `validerEtapes()` : sans lui l'état ne changerait pas, et l'effet de focus non plus.
    */
   const [{ etape, deplacements }, setPosition] = useState({ etape: 1, deplacements: 0 })
+  const [recapitulatif, setRecapitulatif] = useState<{ libelle: string; valeur: string; etape: number }[]>([])
+  const [saisieCommencee, setSaisieCommencee] = useState(false)
   const allerA = (numero: number) => {
+    if (numero === 4) setRecapitulatif(construireRecapitulatif())
     // Tout déplacement désarme l'envoi — y compris un retour vers l'étape 4, qui doit se mériter
     // à nouveau. Le désarmement est posé ici, dans le geste, plutôt que dans l'effet qui arme :
     // un effet n'a pas à modifier l'état qu'il observe.
@@ -175,6 +178,15 @@ export function FormulaireDeclaration({
    */
   const [erreursClient, setErreursClient] = useState<Record<string, string>>({})
   const formulaireRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const formulaire = formulaireRef.current
+    if (!formulaire) return
+    // Le reset natif de React après une action résolue arrive aussi lors d'un refus métier.
+    // Le succès affiche le récépissé : garder la saisie ne concerne que les tentatives à corriger.
+    const conserverSaisie = (evenement: Event) => evenement.preventDefault()
+    formulaire.addEventListener('reset', conserverSaisie)
+    return () => formulaire.removeEventListener('reset', conserverSaisie)
+  }, [])
   /** Champ à focaliser au prochain déplacement, quand il ne s'agit pas du premier de l'étape. */
   const cibleFocus = useRef<HTMLElement | null>(null)
   /**
@@ -248,6 +260,13 @@ export function FormulaireDeclaration({
     cibleFocus.current = null
     aFocaliser?.focus()
   }, [deplacements, etape])
+
+  useEffect(() => {
+    if (!saisieCommencee || etat.succes || enCours) return
+    const avertir = (evenement: BeforeUnloadEvent) => { evenement.preventDefault(); evenement.returnValue = '' }
+    window.addEventListener('beforeunload', avertir)
+    return () => window.removeEventListener('beforeunload', avertir)
+  }, [saisieCommencee, etat.succes, enCours])
 
   /*
    * Le minuteur part du RENDU de l'étape 4, pas du clic qui y a mené : sur un appareil lent, le
@@ -332,6 +351,26 @@ export function FormulaireDeclaration({
     allerA(Math.min(NB_ETAPES, etape + 1))
   }
 
+  function construireRecapitulatif() {
+    const definitions = [
+      ...visibles.flatMap((champ) => [{ nom: champ.nom, libelle: champ.libelle, etape: champ.etape }, ...(champ.precisionSi ? [{ nom: `${champ.nom}Precision`, libelle: champ.precisionSi.libelle, etape: champ.etape }] : [])]),
+      { nom: 'categorieId', libelle: 'Catégorie', etape: 3 },
+      { nom: 'categorieAutrePrecision', libelle: 'Précision de la catégorie', etape: 3 },
+      { nom: 'niveauGraviteId', libelle: 'Gravité', etape: 3 },
+      { nom: 'description', libelle: 'Description des faits', etape: 3 },
+      { nom: 'attentesDeclarant', libelle: 'Vos attentes', etape: 3 },
+    ]
+    const lignes = definitions.flatMap((champ) => {
+      const element = formulaireRef.current?.elements.namedItem(champ.nom)
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) || !element.value.trim()) return []
+      const valeur = element instanceof HTMLSelectElement ? element.selectedOptions[0]?.textContent ?? element.value
+        : element instanceof HTMLInputElement && element.type === 'checkbox' ? element.checked ? 'Oui' : 'Non'
+          : element.value
+      return [{ libelle: champ.libelle, valeur, etape: champ.etape }]
+    })
+    return [{ libelle: 'Déclaration', valeur: anonymat ? 'Anonyme' : 'Identifiée', etape: 1 }, ...lignes]
+  }
+
   /**
    * Remplace le contenu du champ fichier par les images réduites.
    *
@@ -356,6 +395,7 @@ export function FormulaireDeclaration({
 
     // Annuler la boîte de dialogue ne doit pas effacer les fichiers déjà retenus.
     if (nouveaux.length === 0) return
+    setSaisieCommencee(true)
 
     setReduction('en-cours')
 
@@ -409,6 +449,7 @@ export function FormulaireDeclaration({
         // Une erreur disparaît dès que le champ est retouché : la laisser affichée pendant que
         // la personne corrige donne l'impression que rien ne bouge.
         const nom = (e.target as HTMLElement).getAttribute('name')
+        if (nom && nom !== 'piegeAraignee') setSaisieCommencee(true)
         if (nom && erreursClient[nom]) {
           setErreursClient((actuelles) => {
             const suivantes = { ...actuelles }
@@ -621,14 +662,14 @@ export function FormulaireDeclaration({
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 border-t border-primary-100 pt-3">
-                <p className="text-caption font-semibold text-primary-900">
+              <details className="mt-3 border-t border-primary-100 pt-3">
+                <summary className="cursor-pointer text-caption font-semibold text-primary-900">
                   Exemple de formulation — à adapter à votre situation :
-                </p>
+                </summary>
                 <p className="mt-1 text-caption leading-relaxed text-secondary-700">
                   {exempleDescription}
                 </p>
-              </div>
+              </details>
             </div>
             <textarea
               id="description"
@@ -674,6 +715,14 @@ export function FormulaireDeclaration({
         </div>
 
         <div data-etape={4} className={etape === 4 ? 'space-y-1.5' : 'hidden'}>
+          <section aria-label="Vérification avant envoi" className="mb-6 space-y-4 rounded-xl border bg-card p-4">
+            <div><h2 className="text-base font-semibold">Vérifiez votre déclaration</h2><p className="mt-1 text-xs text-muted-foreground">Vous pouvez corriger les étapes précédentes sans perdre les fichiers déjà sélectionnés. La déclaration ne sera envoyée qu’après votre clic sur « Envoyer ma déclaration ».</p></div>
+            {[1, 2, 3].map((numero) => <details key={numero} open={numero === 3} className="rounded-lg border p-3">
+              <summary className="cursor-pointer text-sm font-semibold">{LIBELLES_ETAPES[numero - 1]}</summary>
+              <dl className="mt-3 space-y-3">{recapitulatif.filter((ligne) => ligne.etape === numero).map((ligne, index) => <div key={`${ligne.libelle}-${index}`}><dt className="text-xs text-muted-foreground">{ligne.libelle}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">{ligne.valeur}</dd></div>)}</dl>
+              <button type="button" aria-label={`Modifier l’étape ${numero} : ${LIBELLES_ETAPES[numero - 1]}`} onClick={() => allerA(numero)} className="mt-3 rounded-lg border px-3 py-2 text-xs font-semibold text-primary-700">Modifier cette étape</button>
+            </details>)}
+          </section>
           <Label htmlFor="fichiers">Pièces jointes</Label>
           <Input
             id="fichiers"

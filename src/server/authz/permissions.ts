@@ -67,6 +67,9 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number]
 
+/** Le PA conserve l’accès historique des lecteurs d’actions, ainsi que son droit dédié. */
+export const PERMISSIONS_PLAN_ACTIONS: readonly Permission[] = ['plan_actions.view', 'actions.view']
+
 /** Conservées uniquement pour lire l’historique et reconnaître les anciennes bases. */
 export const PERMISSIONS_RETIREES: readonly Permission[] = [
   'dossiers.assign', 'dossiers.reassign', 'investigations.validate', 'rgpd.acces.view',

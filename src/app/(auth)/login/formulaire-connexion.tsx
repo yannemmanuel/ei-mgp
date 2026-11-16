@@ -53,7 +53,7 @@ export function FormulaireConnexion() {
             Mot de passe
           </Label>
           <Link
-            href="/mot-de-passe"
+            href="/aide-connexion"
             className="text-xs font-semibold text-primary-700 underline-offset-4 hover:underline"
           >
             Oublié ?

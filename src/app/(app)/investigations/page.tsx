@@ -22,6 +22,7 @@ import {
 } from "@/components/layout/barre-filtres";
 import { EnTetePage } from "@/components/layout/en-tete-page";
 import { Pagination } from "@/components/layout/pagination";
+import { OutilsRegistre } from '@/components/layout/outils-registre';
 import { exigerUtilisateur } from "@/server/auth";
 import { peutVoirListeInvestigations } from "@/server/authz";
 import {
@@ -80,6 +81,8 @@ export default async function PageInvestigations({
   };
 
   const filtres = {
+    recherche: lire('recherche'),
+    vue: ['en_cours', 'historique'].includes(lire('vue') ?? '') ? lire('vue') : undefined,
     statutDossierId: lire("statutDossierId"),
     enqueteurId: lire("enqueteurId"),
     parcoursId: lire("parcoursId"),
@@ -134,6 +137,7 @@ export default async function PageInvestigations({
   ];
 
   const filtree =
+    Boolean(filtres.recherche || filtres.vue) ||
     champs.some((c) => filtres[c.cle as keyof typeof filtres]) ||
     filtres.miennes;
 
@@ -141,18 +145,20 @@ export default async function PageInvestigations({
     <div className="space-y-5">
       <EnTetePage
         titre="Investigations"
-        lede="Toutes les fiches ouvertes à ce jour, y compris sur des dossiers qui ont depuis avancé."
+        lede="Retrouvez une enquête, suivez les dossiers en investigation ou consultez les fiches des autres étapes."
         compteur={`${resultat.total} ${resultat.total > 1 ? "fiches" : "fiche"}`}
       />
 
+      <OutilsRegistre base="/investigations" parametres={params} recherche={filtres.recherche} placeholder="Référence du dossier…" vue={filtres.vue ?? 'toutes'} vues={[{ cle: 'toutes', libelle: 'Toutes' }, { cle: 'en_cours', libelle: 'En cours' }, { cle: 'historique', libelle: 'Historique' }]} />
+      <p className="text-xs text-muted-foreground">« En cours » regroupe les dossiers en investigation ou en attente d’information. « Historique » présente les fiches dont le dossier est passé à une autre étape.</p>
       <BarreFiltres
         base="/investigations"
         champs={champs}
         valeurs={{ ...filtres, miennes: filtres.miennes ? "1" : undefined }}
         bascule={{
           cle: "miennes",
-          libelleTous: "Toutes",
-          libelleMiens: "Les miennes",
+          libelleTous: "Tous les enquêteurs",
+          libelleMiens: "Mes enquêtes",
         }}
       />
 
@@ -181,7 +187,7 @@ export default async function PageInvestigations({
             {resultat.investigations.map((investigation) => (
               <li key={investigation.id}>
                 <Link
-                  href={`/dossiers/${investigation.dossiers.id}#investigations`}
+                  href={`/dossiers/${investigation.dossiers.id}?vue=traitement#investigation-${investigation.id}`}
                   className="block rounded-2xl border border-border/80 bg-card p-4 shadow-xs transition-colors hover:border-primary-300 hover:bg-primary-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -255,7 +261,7 @@ export default async function PageInvestigations({
                         {/* Lien étiré : un seul vrai lien pour les lecteurs d'écran et le clavier,
                             mais toute la ligne devient cliquable à la souris. */}
                         <Link
-                          href={`/dossiers/${investigation.dossiers.id}#investigations`}
+                          href={`/dossiers/${investigation.dossiers.id}?vue=traitement#investigation-${investigation.id}`}
                           className="font-mono text-sm text-primary-700 underline-offset-2 after:absolute after:inset-0 hover:underline"
                         >
                           {investigation.dossiers.reference}

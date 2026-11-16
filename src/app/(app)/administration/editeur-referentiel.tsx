@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EnTetePage } from "@/components/layout/en-tete-page";
 import { useRetourEnToast } from "@/lib/retour-operation";
+import { EditeurMessageNotification } from './notifications/editeur-message';
 
 /**
  * Éditeur commun aux référentiels d'administration.
@@ -82,6 +83,7 @@ type ActionReferentiel = (
 ) => Promise<EtatFormulaire>;
 
 type Props = {
+  apercuNotification?: boolean;
   titre: string;
   description?: string;
   colonnes: string[];
@@ -114,6 +116,8 @@ type Props = {
   taillePage?: number;
   /** Libellé du filtre proposé lorsque les lignes sont réparties en groupes. */
   libelleTousGroupes?: string;
+  champGroupe?: string;
+  optionsGroupes?: { valeur: string; libelle: string }[];
 };
 
 const ETAT: EtatFormulaire = {};
@@ -138,6 +142,9 @@ export function EditeurReferentiel({
   presentation = "page",
   taillePage = 24,
   libelleTousGroupes = "Tous les groupes",
+  champGroupe,
+  optionsGroupes,
+  apercuNotification = false,
 }: Props) {
   const [etat, envoyer, enCours] = useActionState(action, ETAT);
   const [etatRang, envoyerRang, rangEnCours] = useActionState(
@@ -174,13 +181,14 @@ export function EditeurReferentiel({
 
   const groupes = useMemo(() => {
     const trouves = new Map<string, string>();
+    for (const option of optionsGroupes ?? []) trouves.set(option.valeur, option.libelle);
     for (const ligne of lignes) {
       if (!ligne.groupe || trouves.has(ligne.groupe)) continue;
       const premierTexte = ligne.cellules.find((cellule) => typeof cellule === "string");
       trouves.set(ligne.groupe, typeof premierTexte === "string" ? premierTexte : ligne.groupe);
     }
     return [...trouves].map(([valeur, libelle]) => ({ valeur, libelle }));
-  }, [lignes]);
+  }, [lignes, optionsGroupes]);
 
   const lignesFiltrees = useMemo(() => {
     const terme = recherche.trim().toLocaleLowerCase("fr");
@@ -206,7 +214,7 @@ export function EditeurReferentiel({
   const actionCreation =
     creationPossible && edition === null ? (
       <Button
-        onClick={() => setEdition({ id: "", valeurs: valeursVides })}
+        onClick={() => setEdition({ id: "", valeurs: { ...valeursVides, ...(champGroupe && groupeActif ? { [champGroupe]: groupeActif } : {}) } })}
         className="gap-2"
       >
         <Plus className="h-4 w-4" aria-hidden />
@@ -266,6 +274,7 @@ export function EditeurReferentiel({
                 variant="ghost"
                 onClick={() => setEdition(null)}
                 aria-label="Fermer le formulaire"
+                disabled={enCours}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -295,7 +304,9 @@ export function EditeurReferentiel({
                 chaque frappe, et la saisie disparaîtrait lettre à lettre.
               */}
               <div className="grid gap-4 sm:grid-cols-2">
-                {champs.map((champ) => (
+                {champs.map((champ) => apercuNotification && champ.nom === 'corps' ? null : apercuNotification && champ.nom === 'objet' ? (
+                  <EditeurMessageNotification key={`${edition.id}-message`} objetInitial={String(edition.valeurs.objet ?? '')} corpsInitial={String(edition.valeurs.corps ?? '')} />
+                ) : (
                   <Champ
                     key={`${edition.id}-${champ.nom}`}
                     champ={champ}
@@ -309,6 +320,7 @@ export function EditeurReferentiel({
                   type="button"
                   variant="ghost"
                   onClick={() => setEdition(null)}
+                  disabled={enCours}
                 >
                   Annuler
                 </Button>
@@ -333,7 +345,7 @@ export function EditeurReferentiel({
                 : `${lignesFiltrees.length} résultat${lignesFiltrees.length > 1 ? "s" : ""} sur ${lignes.length}`}
             </p>
           </div>
-          {lignes.length > 8 && (
+          {(lignes.length > 8 || groupes.length > 0) && (
             <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
               <label className="relative min-w-0 flex-1 lg:w-64">
                 <span className="sr-only">Rechercher dans {titre.toLocaleLowerCase("fr")}</span>
@@ -348,7 +360,7 @@ export function EditeurReferentiel({
                   className="bg-background pl-9"
                 />
               </label>
-              {groupes.length > 1 && (
+              {groupes.length > 0 && (
                 <select
                   value={groupeActif}
                   onChange={(event) => {
@@ -445,7 +457,7 @@ export function EditeurReferentiel({
                               <Button type="submit" size="sm" variant="destructive" className="flex-1" disabled={suppressionEnCours}>
                                 {suppressionEnCours ? "Suppression…" : "Oui, supprimer"}
                               </Button>
-                              <Button type="button" size="sm" variant="ghost" className="flex-1" onClick={() => setAConfirmer(null)}>
+                              <Button type="button" size="sm" variant="ghost" className="flex-1" onClick={() => setAConfirmer(null)} disabled={suppressionEnCours}>
                                 Annuler
                               </Button>
                             </form>
@@ -576,6 +588,7 @@ export function EditeurReferentiel({
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => setAConfirmer(null)}
+                                    disabled={suppressionEnCours}
                                   >
                                     Annuler
                                   </Button>

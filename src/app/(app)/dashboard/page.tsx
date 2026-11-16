@@ -20,14 +20,13 @@ import { exigerUtilisateur } from '@/server/auth'
 import {
   aPermission,
   aUnePermissionParmi,
-  parcoursAutorises,
   peutExporter,
   peutExporterNominatif,
   type UtilisateurAutorise,
 } from '@/server/authz'
 import { calculerIndicateurs, type LigneRepartition } from '@/server/services/reporting/indicateurs'
 import { filtreDepuisParametres } from '@/server/services/reporting/filtre'
-import { historiqueMensuel } from '@/server/services/reporting/statistiques-mensuelles'
+import { tendancesMensuelles } from '@/server/services/reporting/indicateurs'
 import {
   parcoursDuLecteur,
   progressionParDirection,
@@ -66,6 +65,7 @@ export const dynamic = 'force-dynamic'
 export default async function PageTableauDeBord({ searchParams }: PageProps<'/dashboard'>) {
   const utilisateur = await exigerUtilisateur()
   const parametres = await searchParams
+  const vue = parametres.vue === 'traitement' ? 'traitement' : parametres.vue === 'analyses' ? 'analyses' : 'synthese'
 
   const voitLeRapport = aPermission(utilisateur, 'reporting.view')
   // Le périmètre du lecteur plafonne les indicateurs, comme il plafonne déjà sa liste.
@@ -81,13 +81,13 @@ export default async function PageTableauDeBord({ searchParams }: PageProps<'/da
   ])
 
   const [priorites, alertes] = await Promise.all([
-    traiteDesDossiers
+    traiteDesDossiers && vue === 'traitement'
       ? prioritesTableauDeBord(utilisateur)
       : Promise.resolve({
           dossiers: [],
           compteurs: { enRetard: 0, nonAffectes: 0, miensEnRetard: 0, miens: 0 },
         }),
-    administre ? santeAdministration() : Promise.resolve([]),
+    administre && (vue === 'traitement' || !traiteDesDossiers) ? santeAdministration() : Promise.resolve([]),
   ])
   const mesDossiers = priorites.dossiers
   const urgences = priorites.compteurs
@@ -110,7 +110,18 @@ export default async function PageTableauDeBord({ searchParams }: PageProps<'/da
         }
       />
 
-      <section aria-labelledby="titre-priorites" className="space-y-4">
+      {traiteDesDossiers && (
+        <nav aria-label="Vues du tableau de bord" className="flex gap-1 rounded-xl border bg-card p-1">
+          {[['synthese', 'Synthèse'], ['traitement', 'Traitement'], ...(voitLeRapport ? [['analyses', 'Analyses']] : [])].map(([cle, libelle]) => (
+            <Link key={cle} href={lienVue(parametres, cle)} aria-current={vue === cle ? 'page' : undefined}
+              className={cn('flex-1 rounded-lg px-3 py-2.5 text-center text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', vue === cle ? 'bg-primary-50 text-primary-800 shadow-xs' : 'text-secondary-600 hover:bg-muted')}>
+              {libelle}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {(vue === 'traitement' || !traiteDesDossiers) && <section aria-labelledby="titre-priorites" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-700">
@@ -153,9 +164,9 @@ export default async function PageTableauDeBord({ searchParams }: PageProps<'/da
             <BandeAdministration alertes={alertes} traiteDesDossiers={traiteDesDossiers} />
           )}
         </div>
-      </section>
+      </section>}
 
-      {voitLeRapport ? (
+      {voitLeRapport && vue !== 'traitement' ? (
         <VueConsolidee
           filtre={filtre}
           parametres={parametres}
@@ -164,7 +175,7 @@ export default async function PageTableauDeBord({ searchParams }: PageProps<'/da
           peutVoirActions={aPermission(utilisateur, 'actions.view')}
           peutOuvrirListe={traiteDesDossiers}
         />
-      ) : traiteDesDossiers ? (
+      ) : traiteDesDossiers && vue !== 'traitement' ? (
         /*
           Sans `reporting.view`, pas de vue consolidée — mais la répartition par direction reste
           due : elle ne porte que sur les déclarations que le compte peut DÉJÀ ouvrir.
@@ -182,6 +193,16 @@ export default async function PageTableauDeBord({ searchParams }: PageProps<'/da
       )}
     </div>
   )
+}
+
+function lienVue(parametres: Record<string, string | string[] | undefined>, vue: string, axe?: string) {
+  const query = new URLSearchParams()
+  for (const [cle, valeur] of Object.entries(parametres)) {
+    if (typeof valeur === 'string') query.set(cle, valeur)
+  }
+  query.set('vue', vue)
+  if (axe) query.set('axe', axe)
+  return `/dashboard?${query}`
 }
 
 function FileActions({
@@ -464,9 +485,10 @@ async function VueConsolidee({
 }) {
   // Le compte entier, et non ses seuls rôles : le périmètre dépend aussi des parcours qui lui ont
   // été confiés. Deux personnes portant les mêmes rôles n'ont plus les mêmes chiffres.
-  const codes = parcoursAutorises(utilisateur)
 
   const progressionDemandee = parcoursDemande(parametres)
+  const analyse = parametres.vue === 'analyses'
+  const repartitions = analyse && parametres.axe === 'repartitions'
 
   const [
     indicateurs,
@@ -478,10 +500,8 @@ async function VueConsolidee({
     progressionGlobale,
   ] =
     await Promise.all([
-    calculerIndicateurs(filtre),
-    // Voir `historiqueMensuel` : l'agrégat mensuel ne porte pas le rattachement, il ne peut donc
-    // pas être cloisonné. Pour un lecteur borné, il ne renvoie rien plutôt que des chiffres faux.
-    historiqueMensuel(codes, filtre.siteDuLecteur != null || filtre.directionDuLecteur != null),
+    calculerIndicateurs(filtre, { repartitions }),
+    analyse && !repartitions && parametres.axe !== 'directions' ? tendancesMensuelles(filtre) : Promise.resolve([]),
     chargerReferentiels(filtre.parcoursId ?? null),
     blocATraiter(utilisateur),
     progressionParDirection(utilisateur, { filtre, parcours: progressionDemandee }),
@@ -519,7 +539,7 @@ async function VueConsolidee({
     { type: 'select', cle: 'categorieId', libelle: 'Catégorie', tous: 'Toutes', options: referentiels.categories },
     { type: 'select', cle: 'statutId', libelle: 'Statut', tous: 'Tous', options: referentiels.statuts },
     { type: 'select', cle: 'niveauGraviteId', libelle: 'Gravité', tous: 'Toutes', options: referentiels.gravites },
-    { type: 'select', cle: 'siteId', libelle: 'Site', tous: 'Tous', options: referentiels.sites },
+    { type: 'select', cle: 'siteId', libelle: 'CSST', tous: 'Tous', options: referentiels.sites },
     { type: 'select', cle: 'directionId', libelle: 'Direction', tous: 'Toutes', options: referentiels.directions },
     { type: 'date', cle: 'periodeDebut', libelle: 'Soumis à partir du' },
     { type: 'date', cle: 'periodeFin', libelle: 'Jusqu’au' },
@@ -529,25 +549,25 @@ async function VueConsolidee({
     <div className="space-y-8">
       <BarreFiltres base="/dashboard" champs={champs} valeurs={valeurs} />
 
-      <nav aria-label="Sections du tableau de bord" className="overflow-x-auto">
+      {analyse && <nav aria-label="Analyses du tableau de bord" className="overflow-x-auto">
         <ul className="flex min-w-max gap-1 rounded-xl border border-border/70 bg-card p-1 text-sm shadow-xs">
           {[
-            { href: '#situation', libelle: 'Situation' },
-            { href: '#ou-agir', libelle: 'Où agir' },
-            { href: '#repartitions', libelle: 'Analyse' },
-            { href: '#historique', libelle: 'Tendance' },
+            { href: lienVue(parametres, 'analyses', 'tendances'), libelle: 'Tendances mensuelles', actif: !repartitions && parametres.axe !== 'directions' },
+            { href: lienVue(parametres, 'analyses', 'directions'), libelle: 'Directions', actif: parametres.axe === 'directions' },
+            { href: lienVue(parametres, 'analyses', 'repartitions'), libelle: 'Répartitions', actif: repartitions },
           ].map((section) => (
             <li key={section.href}>
-              <a
+              <Link
                 href={section.href}
-                className="block min-h-10 rounded-lg px-3 py-2.5 font-medium text-secondary-600 transition-colors hover:bg-muted hover:text-secondary-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-current={section.actif ? 'page' : undefined}
+                className={cn('block min-h-10 rounded-lg px-3 py-2.5 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', section.actif ? 'bg-primary-50 text-primary-800' : 'text-secondary-600 hover:bg-muted')}
               >
                 {section.libelle}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
-      </nav>
+      </nav>}
 
       {/*
         1. SITUATION — quatre chiffres qui disent s'il faut s'inquiéter, dans l'ordre où on les lit.
@@ -557,10 +577,10 @@ async function VueConsolidee({
         n'y a rien à mesurer : aucun dossier clôturé, donc aucun délai moyen. Nommer la cause évite
         de faire passer un dispositif qui démarre pour un dispositif qui échoue.
       */}
-      <section id="situation" aria-labelledby="titre-situation" className="scroll-mt-6 space-y-4">
+      {!analyse && <section id="situation" aria-labelledby="titre-situation" className="scroll-mt-6 space-y-4">
         <EnTeteSection
           id="titre-situation"
-          surtitre="1 · Situation"
+          surtitre="Synthèse"
           titre="Où en est-on ?"
           description="Le stock à traiter, la capacité à résoudre et la vitesse de traitement."
         />
@@ -600,18 +620,18 @@ async function VueConsolidee({
             note="Sur la période et les critères choisis."
           />
         </div>
-      </section>
+      </section>}
 
       {/*
         2. OÙ AGIR — la répartition par direction et les files en souffrance, côte à côte : c'est
         ici que se décide où porter l'effort.
       */}
-      <section id="ou-agir" aria-labelledby="titre-ou-agir" className="scroll-mt-6 space-y-4">
+      {!analyse && <section id="ou-agir" aria-labelledby="titre-ou-agir" className="scroll-mt-6 space-y-4">
         <EnTeteSection
           id="titre-ou-agir"
-          surtitre="2 · Où agir"
+          surtitre="Priorisation"
           titre="Où en est le traitement ?"
-          description="La progression de chaque direction, étape par étape, classée par urgence."
+          description="Les directions sont limitées aux critères sélectionnés. Les deux raccourcis opérationnels portent sur tous les dossiers accessibles."
         />
 
         {/* Ces deux nombres appelaient une action sans y mener : il fallait deviner où retrouver
@@ -639,28 +659,44 @@ async function VueConsolidee({
           />
         </div>
 
-        <GraphiqueDirections
-          progression={directions}
-          parcours={ongletsParcours}
-          parcoursActif={progressionDemandee}
-          lienOnglet={(code) => lienProgression(parametres, code)}
-          peutOuvrirListe={peutOuvrirListe}
-        />
-      </section>
+        <Card className="gap-0 overflow-hidden py-0">
+          <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
+            <h3 className="text-sm font-semibold">Directions à suivre</h3>
+            <Link href={lienVue(parametres, 'analyses', 'directions')} className="text-xs font-semibold text-primary-700">Voir toutes les directions →</Link>
+          </div>
+          <ul className="divide-y">
+            {directions.lignes.slice(0, 5).map((ligne) => (
+              <li key={ligne.cle} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                <span className="min-w-0 font-medium">{ligne.libelle}</span>
+                <span className="text-xs text-muted-foreground">{ligne.ouverts} ouverts · <span className={ligne.critiquesOuverts > 0 ? 'font-semibold text-destructive' : ''}>{ligne.critiquesOuverts} critiques</span></span>
+              </li>
+            ))}
+            {directions.lignes.length === 0 && <li className="p-4 text-sm text-muted-foreground">Aucun dossier dans ce périmètre.</li>}
+          </ul>
+        </Card>
+      </section>}
+      {analyse && parametres.axe === 'directions' && <GraphiqueDirections progression={directions} parcours={ongletsParcours} parcoursActif={progressionDemandee} lienOnglet={(code) => lienProgression(parametres, code)} peutOuvrirListe={peutOuvrirListe} />}
 
       {/* 3. ANALYSE — la nature des déclarations, une fois l'urgence vue. */}
-      <section id="repartitions" aria-labelledby="titre-repartitions" className="scroll-mt-6 space-y-4">
+      {repartitions && <section id="repartitions" aria-labelledby="titre-repartitions" className="scroll-mt-6 space-y-4">
         <EnTeteSection
           id="titre-repartitions"
-          surtitre="3 · Analyse"
+          surtitre="Composition des déclarations"
           titre="De quoi parle-t-on ?"
           description="La composition des déclarations selon les principaux axes d’analyse."
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <Repartition titre="Par gravité" lignes={indicateurs.parGravite} total={indicateurs.total} />
-          <Repartition titre="Par statut" lignes={indicateurs.parStatut} total={indicateurs.total} />
-          <Repartition titre="Par parcours" lignes={indicateurs.parParcours} total={indicateurs.total} />
+        <nav aria-label="Axe de répartition" className="flex flex-wrap gap-2">
+          {[['gravite', 'Gravité'], ['statut', 'Statut'], ['parcours', 'Type de déclaration'], ['risque', 'Famille de risque']].map(([cle, libelle]) => (
+            <Link key={cle} href={lienVue({ ...parametres, repartition: cle }, 'analyses', 'repartitions')}
+              aria-current={(parametres.repartition ?? 'gravite') === cle ? 'page' : undefined}
+              className={cn('rounded-full border px-3 py-2 text-xs font-medium', (parametres.repartition ?? 'gravite') === cle ? 'border-primary-300 bg-primary-50 text-primary-800' : 'bg-card text-secondary-600 hover:bg-muted')}>{libelle}</Link>
+          ))}
+        </nav>
+        <div>
+          {(parametres.repartition == null || parametres.repartition === 'gravite') && <Repartition titre="Par gravité" lignes={indicateurs.parGravite} total={indicateurs.total} />}
+          {parametres.repartition === 'statut' && <Repartition titre="Par statut" lignes={indicateurs.parStatut} total={indicateurs.total} />}
+          {parametres.repartition === 'parcours' && <Repartition titre="Par type de déclaration" lignes={indicateurs.parParcours} total={indicateurs.total} />}
         </div>
 
         {/*
@@ -670,7 +706,7 @@ async function VueConsolidee({
           ⚠️ MASQUÉ QUAND AUCUN TYPE NE QUALIFIE DE FAMILLE : un graphique vide se lit comme une
           panne plutôt que comme un réglage.
         */}
-        {indicateurs.parFamilleRisque.length > 0 && (
+        {parametres.repartition === 'risque' && (
           <Repartition
             titre="Par famille de risque"
             lignes={indicateurs.parFamilleRisque}
@@ -682,30 +718,28 @@ async function VueConsolidee({
             total={indicateurs.parFamilleRisque.reduce((somme, l) => somme + l.total, 0)}
           />
         )}
-      </section>
+      </section>}
 
       {/* 4. TENDANCE */}
-      <section id="historique" aria-labelledby="titre-historique" className="scroll-mt-6 space-y-4">
+      {analyse && !repartitions && parametres.axe !== 'directions' && <section id="historique" aria-labelledby="titre-historique" className="scroll-mt-6 space-y-4">
         <EnTeteSection
           id="titre-historique"
-          surtitre="4 · Tendance"
+          surtitre="Évolution"
           titre="Comment cela évolue-t-il ?"
-          description="Les volumes et la résolution, mois par mois."
+          description="Les 12 derniers mois, mois courant inclus. Les clôtures et la résolution sont rattachées au mois de déclaration, selon l’état actuel des dossiers et les filtres sélectionnés."
         />
         <Card>
           <CardContent className="pt-6">
             {historique.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {filtre.siteDuLecteur != null || filtre.directionDuLecteur != null
-                  ? 'L’historique mensuel n’est pas disponible pour un compte rattaché à un site ou à une direction : le récapitulatif est agrégé par parcours, sans distinguer les rattachements. Les chiffres du haut de cette page, eux, sont bien limités au vôtre.'
-                  : 'Le récapitulatif du mois est établi au début du mois suivant. Une ligne apparaîtra ici dès le premier récapitulatif.'}
+                Aucune déclaration dans votre périmètre pour cette période. Modifiez les filtres pour élargir la recherche.
               </p>
             ) : (
               <TableauHistorique lignes={historique} />
             )}
           </CardContent>
         </Card>
-      </section>
+      </section>}
     </div>
   )
 }
@@ -795,11 +829,13 @@ function EnTeteSection({
 }
 
 /** Graphique (écran large) et liste (mobile) de l'historique, puis le tableau détaillé. */
-function TableauHistorique({ lignes }: { lignes: Awaited<ReturnType<typeof historiqueMensuel>> }) {
+function TableauHistorique({ lignes }: { lignes: Awaited<ReturnType<typeof tendancesMensuelles>> }) {
   return (
     <>
       <GraphiqueHistorique lignes={lignes} />
-      <ul className="space-y-3 md:hidden" aria-label="Historique mensuel">
+      <details className="rounded-xl border p-3">
+        <summary className="cursor-pointer text-sm font-medium text-primary-700">Consulter les données détaillées des 12 mois</summary>
+      <ul className="mt-3 space-y-3 md:hidden" aria-label="Historique mensuel">
         {lignes.map((ligne) => (
           <li key={ligne.periode} className="rounded-xl border border-border/70 bg-muted/20 p-4">
             <p className="font-semibold capitalize text-secondary-900">{moisFr(ligne.periode)}</p>
@@ -855,6 +891,7 @@ function TableauHistorique({ lignes }: { lignes: Awaited<ReturnType<typeof histo
           </tbody>
         </table>
       </div>
+      </details>
     </>
   )
 }
@@ -1124,13 +1161,13 @@ function Repartition({
 function GraphiqueHistorique({
   lignes,
 }: {
-  lignes: Awaited<ReturnType<typeof historiqueMensuel>>
+  lignes: Awaited<ReturnType<typeof tendancesMensuelles>>
 }) {
   const visibles = lignes.slice(-12)
   const maximum = Math.max(1, ...visibles.map((ligne) => ligne.total))
 
   return (
-    <div className="mb-6 hidden rounded-xl border border-border/70 bg-secondary-50/35 p-5 md:block">
+    <div className="mb-6 rounded-xl border border-border/70 bg-secondary-50/35 p-4 sm:p-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-secondary-900">Évolution des volumes</p>

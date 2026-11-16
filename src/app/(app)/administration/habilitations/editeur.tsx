@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EtiquetteStatut } from "@/components/ui/etiquette-statut";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { diagnostiquerRole } from '@/server/services/administration/diagnostic-role';
 import {
   actionChangerActivationRole,
   actionChangerComportementsRole,
@@ -337,6 +338,7 @@ function PanneauRole({
   const [onglet, setOnglet] = useState<Onglet>("droits");
 
   const detenues = new Set(role.permissions);
+  const alertesConfiguration = diagnostiquerRole(role);
 
   // Quels domaines ce rôle touche, et combien de droits dans chacun. Vingt étiquettes techniques
   // côte à côte n'apprennent rien ; « Dossiers (5) » se lit d'un coup.
@@ -465,6 +467,22 @@ function PanneauRole({
             )}
           </dl>
         )}
+
+        {role.actif && <div className="mt-3 rounded-xl border bg-muted/20 p-3 text-xs text-secondary-700">
+          <p className="font-semibold text-secondary-900">Portée de lecture de ce rôle</p>
+          <p className="mt-1">{role.comportements.voit_seulement_ses_declarations
+            ? 'Uniquement les déclarations personnelles non anonymes, sous réserve d’un droit de lecture.'
+            : detenues.has('dossiers.view.all')
+              ? 'Accès transverse dans les types de déclaration ouverts.'
+              : role.comportements.cloisonne_par_rattachement
+                ? 'Accès selon le CSST ou la direction du compte et les types de déclaration ouverts. Un rattachement absent doit être vérifié.'
+                : 'Accès selon les droits de lecture et les types de déclaration ouverts.'}</p>
+          <p className="mt-2 text-muted-foreground">Configuration enregistrée de ce rôle seul. Les autres rôles et droits directs d’un compte peuvent modifier son accès effectif.</p>
+        </div>}
+        {alertesConfiguration.length > 0 && <Alert className="mt-3"><AlertDescription>
+          <p className="font-semibold">Configuration à vérifier</p>
+          <ul className="mt-2 list-disc space-y-1 pl-4">{alertesConfiguration.map((alerte) => <li key={alerte}>{alerte}</li>)}</ul>
+        </AlertDescription></Alert>}
 
         {/* Le geste d'extinction, à portée immédiate — il garde sa confirmation. */}
         <div className="mt-4 border-t border-border pt-4">
@@ -1328,6 +1346,9 @@ function FormulairePermissions({
     ETAT,
   );
   const [cochees, setCochees] = useState<string[]>(role.permissions);
+  const ajouts = cochees.filter((droit) => !role.permissions.includes(droit));
+  const retraits = role.permissions.filter((droit) => !cochees.includes(droit));
+  const libellesDroits = new Map(domaines.flatMap((domaine) => domaine.permissions.map((permission) => [permission.nom, permission.libelle] as const)));
 
   /*
     Tout est déplié d'emblée : on vient ici pour accorder un droit que le rôle n'a pas, et replier
@@ -1371,6 +1392,12 @@ function FormulairePermissions({
   return (
     <form action={envoyer} className="space-y-4">
       <input type="hidden" name="role" value={role.role} />
+      {(ajouts.length > 0 || retraits.length > 0) && <section aria-label="Modifications de droits à enregistrer" className="rounded-xl border border-primary-200 bg-primary-50/40 p-3 text-sm" aria-live="polite">
+        <p className="font-semibold">Avant d’enregistrer : {ajouts.length} ajout{ajouts.length > 1 ? 's' : ''}, {retraits.length} retrait{retraits.length > 1 ? 's' : ''}</p>
+        {ajouts.length > 0 && <p className="mt-1 break-words"><span className="font-medium">Accorder : </span>{ajouts.map((droit) => libellesDroits.get(droit) ?? droit).join(' · ')}</p>}
+        {retraits.length > 0 && <p className="mt-1 break-words"><span className="font-medium">Retirer : </span>{retraits.map((droit) => libellesDroits.get(droit) ?? droit).join(' · ')}</p>}
+        <p className="mt-2 text-xs text-muted-foreground">Les changements s’appliquent aux comptes qui portent ce rôle après enregistrement.{!role.actif && ' Le rôle est désactivé : ses droits resteront sans effet jusqu’à sa réactivation.'}</p>
+      </section>}
       {cochees.map((permission) => (
         <input
           key={permission}
@@ -1600,6 +1627,7 @@ function FormulaireActivation({ role }: { role: RoleVue }) {
               size="sm"
               variant="outline"
               onClick={() => setConfirme(false)}
+              disabled={enCours}
             >
               Annuler
             </Button>
@@ -1686,6 +1714,7 @@ function FormulaireSuppression({ role }: { role: RoleVue }) {
                 size="sm"
                 variant="outline"
                 onClick={() => setConfirme(false)}
+                disabled={enCours}
               >
                 Annuler
               </Button>

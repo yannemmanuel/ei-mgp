@@ -14,6 +14,8 @@ export type FiltreAudit = {
   readonly action?: string
   readonly dateDebut?: Date | null
   readonly dateFin?: Date | null
+  readonly acteur?: string
+  readonly reference?: string
 }
 
 export type LigneAudit = {
@@ -34,6 +36,9 @@ export type LigneAudit = {
 
 function clause(filtre: FiltreAudit) {
   const conditions: Record<string, unknown> = {}
+  if (filtre.acteur?.trim()) {
+    conditions.users = { name: { contains: filtre.acteur.trim(), mode: 'insensitive' } }
+  }
 
   if (filtre.action && filtre.action.trim() !== '') {
     conditions.action = { contains: filtre.action.trim(), mode: 'insensitive' }
@@ -81,6 +86,13 @@ export async function consulterJournal(
   voitAdresseIp = false
 ): Promise<PageAudit> {
   const where = clause(filtre)
+  if (filtre.reference?.trim()) {
+    const dossiers = await prisma.dossiers.findMany({
+      where: { reference: { contains: filtre.reference.trim(), mode: 'insensitive' } },
+      select: { id: true },
+    })
+    Object.assign(where, { auditable_type: MODELES.dossier, auditable_id: { in: dossiers.map((dossier) => dossier.id) } })
+  }
   const pageDemandee = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1
 
   const [total, lignes] = await Promise.all([
@@ -104,6 +116,11 @@ export async function consulterJournal(
       },
     }),
   ])
+
+  // Un filtre ou une suppression concurrente peut réduire le nombre de pages.
+  // Ne pas afficher un journal vide avec « page 99 sur 2 » alors que des lignes existent.
+  const pages = Math.max(1, Math.ceil(total / PAR_PAGE))
+  if (pageDemandee > pages) return consulterJournal(filtre, pages, voitAdresseIp)
 
   const idsUtilisateurs = lignes
     .filter((l) => l.auditable_type === MODELES.utilisateur && /^\d+$/.test(l.auditable_id ?? ''))
@@ -133,7 +150,7 @@ export async function consulterJournal(
   return {
     total,
     page: pageDemandee,
-    pages: Math.max(1, Math.ceil(total / PAR_PAGE)),
+    pages,
     lignes: lignes.map((l) => ({
       id: String(l.id),
       action: l.action,

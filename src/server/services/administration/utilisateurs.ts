@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
+import type { Prisma } from '@prisma/client'
 import { hacherMotDePasse } from '@/server/auth/identifiants'
 import { ErreurWorkflow } from '../dossier/workflow'
 import { MODELES, attributsCrees, difference, journaliser, sansChangement } from '../audit/journal'
@@ -38,9 +39,9 @@ export type DonneesUtilisateur = {
   parcours: string[]
 }
 
-export async function listerUtilisateurs(recherche = '') {
+export async function listerUtilisateurs(recherche = '', pagination: { where?: Prisma.usersWhereInput; skip?: number; take?: number } = {}) {
   const utilisateurs = await prisma.users.findMany({
-    where:
+    where: { AND: [pagination.where ?? {},
       recherche.trim() === ''
         ? {}
         : {
@@ -48,8 +49,10 @@ export async function listerUtilisateurs(recherche = '') {
               { name: { contains: recherche.trim(), mode: 'insensitive' } },
               { email: { contains: recherche.trim(), mode: 'insensitive' } },
             ],
-          },
-    orderBy: { name: 'asc' },
+          }] },
+    skip: pagination.skip,
+    take: pagination.take,
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
     select: {
       id: true,
       name: true,
@@ -77,6 +80,35 @@ export async function listerUtilisateurs(recherche = '') {
     roles: roles.get(u.id) ?? [],
     parcours: parcours.get(u.id) ?? [],
   }))
+}
+
+export type FiltresComptes = { q?: string; etat?: string; role?: string; siteId?: string; directionId?: string }
+
+/** Seule la page demandée et ses rôles sont chargés, avec des compteurs sur le résultat filtré. */
+export async function paginerUtilisateurs(filtres: FiltresComptes, pageDemandee = 1) {
+  const conditions: Prisma.usersWhereInput[] = []
+  const q = filtres.q?.trim()
+  if (q) conditions.push({ OR: ['name', 'email', 'matricule'].map((champ) => ({ [champ]: { contains: q, mode: 'insensitive' } })) })
+  if (filtres.etat === 'actif' || filtres.etat === 'inactif') conditions.push({ actif: filtres.etat === 'actif' })
+  if (filtres.role) {
+    const porteurs = await prisma.model_has_roles.findMany({
+      where: { model_type: MODEL_TYPE_USER, roles: { name: filtres.role } }, select: { model_id: true },
+    })
+    conditions.push({ id: { in: porteurs.map((porteur) => porteur.model_id) } })
+  }
+  if (filtres.siteId && /^\d+$/.test(filtres.siteId)) {
+    const siteId = BigInt(filtres.siteId)
+    conditions.push({ OR: [{ site_id: siteId }, { site_id: null, directions: { site_id: siteId } }] })
+  }
+  if (filtres.directionId && /^\d+$/.test(filtres.directionId)) conditions.push({ direction_id: BigInt(filtres.directionId) })
+  const where: Prisma.usersWhereInput = { AND: conditions }
+  const [total, actifs] = await Promise.all([
+    prisma.users.count({ where }), prisma.users.count({ where: { AND: [where, { actif: true }] } }),
+  ])
+  const pages = Math.max(1, Math.ceil(total / 20))
+  const page = Math.min(pages, Number.isSafeInteger(pageDemandee) && pageDemandee > 0 ? pageDemandee : 1)
+  const comptes = await listerUtilisateurs('', { where, skip: (page - 1) * 20, take: 20 })
+  return { comptes, total, actifs, desactives: total - actifs, page, pages }
 }
 
 /** Une seule requête pour tous les comptes : une par ligne serait un N+1 sur la console. */

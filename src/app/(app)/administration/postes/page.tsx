@@ -61,6 +61,9 @@ export default async function PagePostes() {
       actionSupprimer={actionSupprimerPoste}
       creationPossible
       libelleCreation="Ajouter un poste"
+      champGroupe="directionId"
+      optionsGroupes={directions.map((direction) => ({ valeur: String(direction.id), libelle: direction.libelle }))}
+      libelleTousGroupes="Toutes les directions"
     />
   )
 }

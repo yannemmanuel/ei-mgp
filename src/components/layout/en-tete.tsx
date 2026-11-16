@@ -93,10 +93,10 @@ export function EnTete({
           className="w-[18rem] border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
         >
           <SheetTitle className="sr-only">Navigation principale</SheetTitle>
-          <div className="flex h-20 items-center border-b border-sidebar-border px-5">
+          <div className="flex h-20 shrink-0 items-center border-b border-sidebar-border px-5 pr-12">
             <MarqueSodeci tailleLogo="h-8" sousTitre="Plaintes et évènements indésirables" />
           </div>
-          <div className="py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4">
             <BarreLaterale
               sections={sections}
               onNaviguer={() => setTiroirOuvert(false)}
@@ -176,12 +176,12 @@ export function EnTete({
               <p className="truncate text-xs font-semibold text-secondary-900">
                 {nom}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground font-medium">
+              <p className="mt-0.5 text-[11px] text-muted-foreground font-medium [overflow-wrap:anywhere]">
                 {roles.length === 0 ? "Aucun rôle attribué" : roles.join(" • ")}
               </p>
               <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-secondary-700">
                 <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{rattachement ?? "Aucun rattachement"}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{rattachement ?? "Aucun rattachement"}</span>
               </p>
             </div>
 

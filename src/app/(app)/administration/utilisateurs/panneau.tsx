@@ -112,6 +112,7 @@ export function PanneauComptes({
   directions,
   sites,
   recherche,
+  pagination,
 }: {
   comptes: CompteVue[];
   roles: RoleOption[];
@@ -119,6 +120,7 @@ export function PanneauComptes({
   directions: Option[];
   sites: Option[];
   recherche: string;
+  pagination?: { total: number; actifs: number; desactives: number; page: number; pages: number };
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -128,14 +130,15 @@ export function PanneauComptes({
   const [edition, setEdition] = useState<CompteVue | null>(null);
   const [creation, setCreation] = useState(false);
   const [page, setPage] = useState(1);
-  const actifs = comptes.filter((compte) => compte.actif).length;
-  const desactives = comptes.length - actifs;
+  const total = pagination?.total ?? comptes.length;
+  const actifs = pagination?.actifs ?? comptes.filter((compte) => compte.actif).length;
+  const desactives = pagination?.desactives ?? comptes.length - actifs;
   const alertes = comptes.filter(
     (compte) => compte.siteManquant || compte.rattachementIncoherent,
   ).length;
-  const nombrePages = Math.max(1, Math.ceil(comptes.length / COMPTES_PAR_PAGE));
-  const pageCourante = Math.min(page, nombrePages);
-  const comptesAffiches = comptes.slice(
+  const nombrePages = pagination?.pages ?? Math.max(1, Math.ceil(comptes.length / COMPTES_PAR_PAGE));
+  const pageCourante = pagination?.page ?? Math.min(page, nombrePages);
+  const comptesAffiches = pagination ? comptes : comptes.slice(
     (pageCourante - 1) * COMPTES_PAR_PAGE,
     pageCourante * COMPTES_PAR_PAGE,
   );
@@ -145,8 +148,25 @@ export function PanneauComptes({
 
     if (valeur === "") suivants.delete("q");
     else suivants.set("q", valeur);
+    suivants.delete('page');
 
     router.push(`/administration/utilisateurs?${suivants.toString()}`);
+  }
+
+  function filtrer(cle: string, valeur: string) {
+    const suivants = new URLSearchParams(params.toString());
+    if (valeur) suivants.set(cle, valeur); else suivants.delete(cle);
+    if (valeur && cle === 'siteId') suivants.delete('directionId');
+    if (valeur && cle === 'directionId') suivants.delete('siteId');
+    suivants.delete('page');
+    router.push(`/administration/utilisateurs?${suivants}`);
+  }
+
+  function changerPage(numero: number) {
+    if (!pagination) { setPage(numero); return; }
+    const suivants = new URLSearchParams(params.toString());
+    suivants.set('page', String(numero));
+    router.push(`/administration/utilisateurs?${suivants}`);
   }
 
   if (creation) {
@@ -240,8 +260,8 @@ export function PanneauComptes({
       >
         <Indicateur
           icone={UsersRound}
-          libelle="Affichés"
-          valeur={comptes.length}
+          libelle="Résultats"
+          valeur={total}
         />
         <Indicateur
           icone={UserCheck}
@@ -252,7 +272,7 @@ export function PanneauComptes({
         <Indicateur icone={UserX} libelle="Désactivés" valeur={desactives} />
         <Indicateur
           icone={AlertTriangle}
-          libelle="À vérifier"
+          libelle={pagination ? 'À vérifier sur cette page' : 'À vérifier'}
           valeur={alertes}
           ton={alertes > 0 ? "alerte" : "neutre"}
         />
@@ -302,6 +322,7 @@ export function PanneauComptes({
               />
               <Input
                 id="q"
+                key={recherche}
                 defaultValue={recherche}
                 placeholder="Nom, adresse e-mail ou matricule…"
                 className="h-10 pl-9 pr-10"
@@ -324,11 +345,18 @@ export function PanneauComptes({
           </div>
           <p className="shrink-0 text-xs text-muted-foreground">
             <span className="font-semibold text-secondary-800">
-              {comptes.length}
+              {total}
             </span>{" "}
-            résultat{comptes.length > 1 ? "s" : ""}
+            résultat{total > 1 ? "s" : ""}
           </p>
         </div>
+        {pagination && <div className="mt-4 grid gap-3 border-t pt-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div><Label htmlFor="filtre-etat">État</Label><select id="filtre-etat" className="mt-1 min-h-10 w-full rounded-lg border bg-background px-2 text-sm" value={params.get('etat') ?? ''} onChange={(e) => filtrer('etat', e.target.value)}><option value="">Tous</option><option value="actif">Actifs</option><option value="inactif">Désactivés</option></select></div>
+          <div><Label htmlFor="filtre-role">Rôle attribué</Label><select id="filtre-role" className="mt-1 min-h-10 w-full rounded-lg border bg-background px-2 text-sm" value={params.get('role') ?? ''} onChange={(e) => filtrer('role', e.target.value)}><option value="">Tous les rôles</option>{roles.map((role) => <option key={role.nom} value={role.nom}>{role.libelle}{role.actif ? '' : ' — désactivé'}</option>)}</select></div>
+          <div><Label htmlFor="filtre-csst">CSST</Label><select id="filtre-csst" className="mt-1 min-h-10 w-full rounded-lg border bg-background px-2 text-sm" value={params.get('siteId') ?? ''} onChange={(e) => filtrer('siteId', e.target.value)}><option value="">Tous les CSST</option>{sites.map((site) => <option key={site.id} value={site.id}>{site.libelle}</option>)}</select></div>
+          <div><Label htmlFor="filtre-direction">Direction autonome</Label><select id="filtre-direction" className="mt-1 min-h-10 w-full rounded-lg border bg-background px-2 text-sm" value={params.get('directionId') ?? ''} onChange={(e) => filtrer('directionId', e.target.value)}><option value="">Toutes les directions</option>{directions.map((direction) => <option key={direction.id} value={direction.id}>{direction.libelle}</option>)}</select></div>
+          {['etat', 'role', 'siteId', 'directionId'].some((cle) => params.has(cle)) && <Button variant="outline" size="sm" onClick={() => router.push('/administration/utilisateurs')}>Réinitialiser les filtres</Button>}
+        </div>}
       </Card>
 
       <Card className="overflow-hidden">
@@ -644,7 +672,7 @@ export function PanneauComptes({
                 size="sm"
                 variant="outline"
                 disabled={pageCourante === 1}
-                onClick={() => setPage((numero) => Math.max(1, numero - 1))}
+                onClick={() => changerPage(Math.max(1, pageCourante - 1))}
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden />
                 <span className="hidden sm:inline">Précédente</span>
@@ -654,7 +682,7 @@ export function PanneauComptes({
                 size="sm"
                 variant="outline"
                 disabled={pageCourante === nombrePages}
-                onClick={() => setPage((numero) => Math.min(nombrePages, numero + 1))}
+                onClick={() => changerPage(Math.min(nombrePages, pageCourante + 1))}
               >
                 <span className="hidden sm:inline">Suivante</span>
                 <ArrowRight className="h-4 w-4" aria-hidden />
@@ -770,7 +798,7 @@ function FormulaireCompte({
     new Set(compte?.roles ?? []),
   );
 
-  const parcoursParRole = new Map(roles.map((r) => [r.nom, r.parcours]));
+  const parcoursParRole = new Map(roles.filter((r) => r.actif).map((r) => [r.nom, r.parcours]));
   const attribuables = new Set<string>();
   for (const role of rolesCoches) {
     for (const code of parcoursParRole.get(role) ?? []) attribuables.add(code);

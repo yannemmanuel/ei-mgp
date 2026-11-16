@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MAX_FICHIERS } from '@/lib/limites-pieces-jointes'
 import { PARCOURS } from '@/server/services/declaration/parcours-config'
 import type { EtatSoumission } from '@/server/services/declaration/soumission'
+
+vi.mock('@/lib/prisma', () => ({ prisma: {
+  notifications: { findMany: async () => [] },
+  audit_logs: { findFirst: async () => null, deleteMany: async () => ({ count: 0 }) },
+} }))
 
 /**
  * Parcours du formulaire de déclaration, exercé dans un vrai DOM.
@@ -130,6 +135,41 @@ async function remplirJusquAEtape3(utilisateur: ReturnType<typeof userEvent.setu
 }
 
 describe('Progression entre les étapes', () => {
+  it('conserve les saisies après une soumission refusée par le serveur', async () => {
+    const soumettre = vi.fn(async (): Promise<EtatSoumission> => ({ erreurGenerale: 'Enregistrement indisponible, réessayez.' }))
+    render(<FormulaireDeclaration config={PARCOURS.ei_employe} {...REFERENTIELS} soumettre={soumettre} />)
+    const utilisateur = userEvent.setup()
+    await remplirJusquAEtape3(utilisateur)
+    await utilisateur.click(screen.getByRole('button', { name: 'Continuer' }))
+    await envoyer(utilisateur)
+    await waitFor(() => expect(soumettre).toHaveBeenCalledTimes(1))
+    await utilisateur.click(screen.getByRole('button', { name: /Modifier l’étape 3/ }))
+    expect((screen.getByLabelText(/Description des faits/i) as HTMLTextAreaElement).value).toBe('Extincteur vide.')
+    expect((screen.getByLabelText(/Catégorie/i) as HTMLSelectElement).value).toBe('1')
+    expect((screen.getByLabelText(/Date et heure des faits/i) as HTMLInputElement).value).toBe('2026-09-01T10:00')
+  })
+
+  it('permet de vérifier et corriger le récit avant tout envoi', async () => {
+    const { utilisateur, soumissions } = afficher()
+    await remplirJusquAEtape3(utilisateur)
+    await utilisateur.click(screen.getByRole('button', { name: 'Continuer' }))
+    const recapitulatif = within(screen.getByRole('region', { name: 'Vérification avant envoi' }))
+    expect(recapitulatif.getByText('Extincteur vide.')).toBeDefined()
+    expect(soumissions).toHaveLength(0)
+    await utilisateur.click(recapitulatif.getByRole('button', { name: /Modifier l’étape 3/ }))
+    const description = screen.getByLabelText(/Description des faits/i)
+    await utilisateur.clear(description)
+    await utilisateur.type(description, 'Extincteur vide dans le local technique.')
+    await utilisateur.click(screen.getByRole('button', { name: 'Continuer' }))
+    expect(within(screen.getByRole('region', { name: 'Vérification avant envoi' })).getByText('Extincteur vide dans le local technique.')).toBeDefined()
+    const sortie = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(sortie)
+    expect(sortie.defaultPrevented).toBe(true)
+    await envoyer(utilisateur)
+    await waitFor(() => expect(soumissions).toHaveLength(1))
+    expect(soumissions[0].get('description')).toBe('Extincteur vide dans le local technique.')
+  })
+
   it('atteint l’étape des pièces jointes, et ne la saute pas', async () => {
     const { utilisateur } = afficher()
 

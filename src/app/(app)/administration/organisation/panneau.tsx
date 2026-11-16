@@ -70,12 +70,18 @@ export function PanneauOrganisation({
   directions: DirectionVue[];
 }) {
   const [creation, setCreation] = useState<"site" | "direction" | null>(null);
+  const [selection, setSelection] = useState('tous');
+  const [recherche, setRecherche] = useState('');
   const [siteEnEdition, setSiteEnEdition] = useState<SiteVue | null>(null);
   const [directionEnEdition, setDirectionEnEdition] =
     useState<DirectionVue | null>(null);
 
   const orphelines = directions.filter((d) => d.siteId === null && d.actif);
   const sitesActifs = sites.filter((s) => s.actif);
+  const terme = recherche.trim().toLocaleLowerCase('fr');
+  const correspond = (ligne: { code: string; libelle: string }) => !terme || `${ligne.code} ${ligne.libelle}`.toLocaleLowerCase('fr').includes(terme);
+  const sitesVisibles = sites.filter((site) => (selection === 'tous' || selection === site.id) && (correspond(site) || directions.some((d) => d.siteId === site.id && correspond(d))));
+  const directionsVisibles = (siteId: string | null) => directions.filter((direction) => direction.siteId === siteId && (!terme || correspond(direction) || sites.some((site) => site.id === siteId && correspond(site))));
 
   function fermer() {
     setCreation(null);
@@ -87,7 +93,7 @@ export function PanneauOrganisation({
     <div className="space-y-6">
       <EnTetePage
         titre="CSST et directions"
-        lede="Chaque direction est rattachée à un CSST, qui détermine le périmètre de réception du dossier."
+        lede="Un CSST regroupe ses directions. Une direction autonome conserve son propre périmètre d’habilitation."
         mailles={[
           { libelle: "Administration", href: "/administration" },
           { libelle: "CSST et directions" },
@@ -113,6 +119,12 @@ export function PanneauOrganisation({
         }
       />
 
+      <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2">
+        <div><Label htmlFor="organisation-recherche">Rechercher un CSST ou une direction</Label><Input id="organisation-recherche" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Nom ou code…" className="mt-1" /></div>
+        <div><Label htmlFor="organisation-selection">Périmètre à afficher</Label><select id="organisation-selection" className={champ} value={selection} onChange={(e) => setSelection(e.target.value)}><option value="tous">Tous les CSST et directions</option><option value="autonomes">Directions autonomes ({orphelines.length} actives)</option>{sites.map((site) => <option key={site.id} value={site.id}>{site.libelle}{site.actif ? '' : ' — désactivé'}</option>)}</select></div>
+        {(recherche || selection !== 'tous') && <Button variant="outline" size="sm" onClick={() => { setRecherche(''); setSelection('tous'); }}>Réinitialiser</Button>}
+      </div>
+
       {creation === "site" && <FormulaireSite onFermer={fermer} />}
       {/*
         `key` : même raison qu'au panneau des comptes (`utilisateurs/panneau.tsx`).
@@ -130,7 +142,7 @@ export function PanneauOrganisation({
         />
       )}
       {creation === "direction" && (
-        <FormulaireDirection sites={sitesActifs} onFermer={fermer} />
+        <FormulaireDirection sites={sitesActifs} siteInitial={sitesActifs.some((site) => site.id === selection) ? selection : ''} onFermer={fermer} />
       )}
       {directionEnEdition && (
         <FormulaireDirection
@@ -142,26 +154,25 @@ export function PanneauOrganisation({
       )}
 
       {orphelines.length > 0 && (
-        <Alert variant="destructive">
+        <Alert>
           <AlertDescription>
             <p className="font-medium">
               {orphelines.length > 1
-                ? `${orphelines.length} directions ne relèvent d’aucun CSST.`
-                : "1 direction ne relève d’aucun CSST."}
+                ? `${orphelines.length} directions autonomes actives.`
+                : "1 direction autonome active."}
             </p>
             <p className="mt-1 text-caption">
-              Les déclarations qui les visent ne seront vues que des rôles
-              transverses.
+              Vérifiez que les comptes chargés de leur traitement sont habilités sur la direction concernée. L’absence de CSST n’est pas nécessairement une anomalie.
             </p>
           </AlertDescription>
         </Alert>
       )}
 
-      {sites.map((site) => (
+      {sitesVisibles.map((site) => (
         <BlocSite
           key={site.id}
           site={site}
-          directions={directions.filter((d) => d.siteId === site.id)}
+          directions={directionsVisibles(site.id)}
           sites={sitesActifs}
           onModifier={() => {
             fermer();
@@ -174,32 +185,31 @@ export function PanneauOrganisation({
         />
       ))}
 
-      <Card
-        className={orphelines.length > 0 ? "border-destructive/40" : undefined}
-      >
+      {(selection === 'tous' || selection === 'autonomes') && <Card>
         <CardContent className="p-4">
           <div className="flex items-center gap-2">
             <MapPin className="h-4 w-4 text-secondary-400" aria-hidden />
-            <p className="text-h3 text-secondary-900">Sans CSST</p>
+            <p className="text-h3 text-secondary-900">Directions autonomes</p>
             <Badge
-              variant={orphelines.length > 0 ? "destructive" : "secondary"}
+              variant="secondary"
             >
               {directions.filter((d) => d.siteId === null).length}
             </Badge>
           </div>
 
           <ListeDirections
-            directions={directions.filter((d) => d.siteId === null)}
+            directions={directionsVisibles(null)}
             sites={sitesActifs}
             siteCourant={null}
-            messageVide="Toutes les directions sont rattachées."
+            messageVide={terme ? 'Aucune direction autonome ne correspond à la recherche.' : 'Aucune direction autonome.'}
             onModifier={(direction) => {
               fermer();
               setDirectionEnEdition(direction);
             }}
           />
         </CardContent>
-      </Card>
+      </Card>}
+      {sitesVisibles.length === 0 && selection !== 'tous' && selection !== 'autonomes' && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Aucun CSST ou direction ne correspond à cette recherche.</p>}
     </div>
   );
 }
@@ -474,10 +484,12 @@ function FormulaireDirection({
   direction,
   sites,
   onFermer,
+  siteInitial = '',
 }: {
   direction?: DirectionVue;
   sites: SiteVue[];
   onFermer: () => void;
+  siteInitial?: string;
 }) {
   const [etat, envoyer, enCours] = useActionState(
     actionEnregistrerDirection,
@@ -539,7 +551,7 @@ function FormulaireDirection({
               <select
                 id="site-direction"
                 name="siteId"
-                defaultValue={direction?.siteId ?? ""}
+                defaultValue={direction ? direction.siteId ?? '' : siteInitial}
                 className={champ}
               >
                 <option value="">— Aucun —</option>

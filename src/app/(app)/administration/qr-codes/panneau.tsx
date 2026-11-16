@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useActionState, useState } from "react";
-import { Download, QrCode, ScanLine, ShieldCheck } from "lucide-react";
+import { QrCode, ScanLine, ShieldCheck } from "lucide-react";
+import { TelechargementQrCode } from './telechargement';
 import {
   useActualiserApresSucces,
   useRetourEnToast,
@@ -46,6 +47,11 @@ export function PanneauQrCodes({
   qrCodes: QrCodeVue[];
   parcours: { id: string; libelle: string }[];
 }) {
+  const [generationVisible, setGenerationVisible] = useState(false);
+  const [vue, setVue] = useState<'actifs' | 'retires' | 'tous'>('actifs');
+  const actifs = qrCodes.filter((code) => code.actif).length;
+  const codesVisibles = qrCodes.filter((code) => vue === 'tous' || (vue === 'actifs' ? code.actif : !code.actif))
+    .sort((a, b) => (Date.parse(b.genereLe) || 0) - (Date.parse(a.genereLe) || 0));
   const [etatGeneration, generer, generationEnCours] = useActionState(
     actionGenererQrCode,
     ETAT,
@@ -58,6 +64,7 @@ export function PanneauQrCodes({
       <div>
         <EnTetePage
           titre="QR codes"
+          actions={<Button size="sm" onClick={() => setGenerationVisible((visible) => !visible)}>{generationVisible ? 'Fermer la génération' : 'Générer un nouveau support'}</Button>}
           lede="Tous les codes mènent au même écran, où le déclarant choisit lui-même. Un seul support à imprimer."
           mailles={[
             { libelle: "Administration", href: "/administration" },
@@ -69,7 +76,7 @@ export function PanneauQrCodes({
         </p>
       </div>
 
-      <Card className="border-primary-100 bg-gradient-to-br from-white to-primary-50/50">
+      {generationVisible && <Card className="border-primary-100 bg-gradient-to-br from-white to-primary-50/50">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-h3">
             <QrCode className="h-5 w-5 text-primary-700" />
@@ -104,16 +111,22 @@ export function PanneauQrCodes({
               {generationEnCours ? "Génération…" : "Générer"}
             </Button>
           </form>
+          <p className="mt-3 text-xs text-muted-foreground">Le rattachement est documentaire : le déclarant choisit EI ou MGP après le scan. Aucun code existant n’est retiré par cette génération.</p>
         </CardContent>
-      </Card>
+      </Card>}
 
-      {qrCodes.length === 0 ? (
+      <nav aria-label="Supports QR code" className="flex flex-wrap gap-1 rounded-xl border bg-card p-1">
+        {([{ cle: 'actifs', libelle: `En circulation (${actifs})` }, { cle: 'retires', libelle: `Retirés (${qrCodes.length - actifs})` }, { cle: 'tous', libelle: `Tous (${qrCodes.length})` }] as const).map(({ cle, libelle }) => <button key={cle} type="button" aria-pressed={vue === cle} onClick={() => setVue(cle)} className={`min-h-10 rounded-lg px-4 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${vue === cle ? 'bg-primary-50 text-primary-800' : 'text-secondary-600 hover:bg-muted'}`}>{libelle}</button>)}
+      </nav>
+      <p className="text-xs text-muted-foreground">{vue === 'actifs' ? 'Supports actifs à télécharger et diffuser, du plus récent au plus ancien.' : vue === 'retires' ? 'Ces supports restent consultables et peuvent être remis en circulation.' : 'Tous les supports sont conservés ici, quel que soit leur état.'}</p>
+
+      {codesVisibles.length === 0 ? (
         <Card className="p-6">
-          <p className="text-sm text-muted-foreground">Aucun QR code généré.</p>
+          <p className="text-sm text-muted-foreground">{qrCodes.length === 0 ? 'Aucun QR code généré. Utilisez « Générer un nouveau support ».' : vue === 'actifs' ? 'Aucun support en circulation. Consultez les supports retirés ou générez-en un nouveau.' : 'Aucun support retiré.'}</p>
         </Card>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {qrCodes.map((code) => (
+          {codesVisibles.map((code) => (
             <FicheQrCode key={code.id} code={code} />
           ))}
         </div>
@@ -185,19 +198,7 @@ function FicheQrCode({ code }: { code: QrCodeVue }) {
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            render={
-              <a
-                href={code.svg}
-                download={`qr-declaration-${code.parcours.toLowerCase().replaceAll(" ", "-")}.svg`}
-              />
-            }
-          >
-            <Download className="h-4 w-4" aria-hidden />
-            Télécharger
-          </Button>
+          <TelechargementQrCode svg={code.svg} nom={code.parcours} id={code.id} />
           <form action={basculer}>
             <input type="hidden" name="qrCodeId" value={code.id} />
             <Button

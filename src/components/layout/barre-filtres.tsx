@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -71,6 +71,7 @@ export function BarreFiltres({
   const router = useRouter();
   const params = useSearchParams();
   const [deplie, setDeplie] = useState(false);
+  const idFiltres = useId();
 
   function naviguer(modifier: (p: URLSearchParams) => void) {
     const suivants = new URLSearchParams(params.toString());
@@ -123,7 +124,7 @@ export function BarreFiltres({
     (surBascule ? 1 : 0) +
     (interrupteur && valeurs[interrupteur.cle] === "1" ? 1 : 0);
   const champStyle =
-    "mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+    "mt-1 min-h-10 min-w-0 w-full max-w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
 
   return (
     <section
@@ -152,7 +153,7 @@ export function BarreFiltres({
                   })
                 }
                 className={cn(
-                  "min-h-8 rounded-md px-3 py-1 font-medium transition-colors",
+                  "min-h-10 rounded-md px-3 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   choix.actif
                     ? "bg-background text-secondary-900 shadow-sm"
                     : "text-secondary-600 hover:text-secondary-900",
@@ -177,7 +178,7 @@ export function BarreFiltres({
               })
             }
             className={cn(
-              "min-h-9 rounded-lg border px-3 py-1 text-sm font-medium transition-colors",
+              "min-h-10 rounded-lg border px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               valeurs[interrupteur.cle] === "1"
                 ? "border-primary-600 bg-primary-50 text-primary-800"
                 : "border-border text-secondary-600 hover:bg-muted",
@@ -215,13 +216,13 @@ export function BarreFiltres({
             key={chip.cle}
             type="button"
             onClick={() => naviguer((p) => p.delete(chip.cle))}
-            className="inline-flex items-center gap-1.5 rounded-4xl border border-border bg-background py-1 pl-2.5 pr-1.5 text-caption text-secondary-700 transition-colors hover:border-secondary-300 hover:bg-muted"
+            className="inline-flex min-h-10 min-w-0 max-w-full items-center gap-1.5 rounded-4xl border border-border bg-background py-1 pl-2.5 pr-1.5 text-left text-caption text-secondary-700 transition-colors hover:border-secondary-300 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               <span className="text-muted-foreground">{chip.libelle} :</span>{" "}
               {chip.valeur}
             </span>
-            <X className="h-3 w-3 text-secondary-400" aria-hidden />
+            <X className="h-3 w-3 shrink-0 text-secondary-400" aria-hidden />
             <span className="sr-only">Retirer ce filtre</span>
           </button>
         ))}
@@ -245,12 +246,13 @@ export function BarreFiltres({
         <div className="border-t border-border/70 bg-secondary-50/35 p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {champs.map((champ) => (
-              <div key={champ.cle}>
-                <Label className="text-caption text-muted-foreground">
+              <div key={champ.cle} className="min-w-0">
+                <Label htmlFor={`${idFiltres}-${champ.cle}`} className="text-caption text-muted-foreground">
                   {champ.libelle}
                 </Label>
                 {champ.type === "select" ? (
                   <select
+                    id={`${idFiltres}-${champ.cle}`}
                     className={champStyle}
                     value={valeurs[champ.cle] ?? ""}
                     onChange={(e) => appliquer(champ, e.target.value)}
@@ -264,6 +266,7 @@ export function BarreFiltres({
                   </select>
                 ) : (
                   <input
+                    id={`${idFiltres}-${champ.cle}`}
                     type="date"
                     className={champStyle}
                     value={valeurs[champ.cle] ?? ""}

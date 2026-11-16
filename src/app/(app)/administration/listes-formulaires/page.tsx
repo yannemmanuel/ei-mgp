@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { EnTetePage } from '@/components/layout/en-tete-page'
 import { exigerPermission } from '@/server/auth'
 import { listerCommunes, listerListePlate } from '@/server/services/administration/referentiels'
@@ -38,8 +39,10 @@ type EtatFormulaire = { erreur?: string; succes?: string }
  * Une valeur CITÉE par un dossier ne se supprime pas : elle se désactive, et les déclarations
  * qui l'ont retenue gardent leur sens.
  */
-export default async function PageListesFormulaires() {
+export default async function PageListesFormulaires({ searchParams }: PageProps<'/administration/listes-formulaires'>) {
   await exigerPermission('referentiels.categories.manage')
+  const params = await searchParams
+  const communes = params.vue === 'communes'
 
   const [lieux, villes] = await Promise.all([listerListePlate('lieu'), listerCommunes()])
 
@@ -54,7 +57,11 @@ export default async function PageListesFormulaires() {
         ]}
       />
 
-      <Liste
+      <nav aria-label="Listes des formulaires" className="flex gap-1 rounded-xl border bg-card p-1">
+        <Link href="/administration/listes-formulaires?vue=regions" aria-current={!communes ? 'page' : undefined} className={`min-h-10 rounded-lg px-4 py-2.5 text-sm font-semibold ${!communes ? 'bg-primary-50 text-primary-800' : 'text-secondary-600 hover:bg-muted'}`}>Régions ({lieux.length})</Link>
+        <Link href="/administration/listes-formulaires?vue=communes" aria-current={communes ? 'page' : undefined} className={`min-h-10 rounded-lg px-4 py-2.5 text-sm font-semibold ${communes ? 'bg-primary-50 text-primary-800' : 'text-secondary-600 hover:bg-muted'}`}>Communes ({villes.length})</Link>
+      </nav>
+      {!communes && <Liste
         titre="Régions"
         description="Régions proposées dans tous les formulaires de déclaration."
         singulier="une région"
@@ -62,9 +69,9 @@ export default async function PageListesFormulaires() {
         action={actionEnregistrerLieu}
         actionDeplacer={actionDeplacerLieu}
         actionSupprimer={actionSupprimerLieu}
-      />
+      />}
 
-      <EditeurReferentiel
+      {communes && <EditeurReferentiel
         titre="Communes"
         description="Communes proposées selon la région choisie dans le formulaire."
         colonnes={['Région', 'Commune', 'État']}
@@ -101,7 +108,9 @@ export default async function PageListesFormulaires() {
         presentation="section"
         taillePage={24}
         libelleTousGroupes="Toutes les régions"
-      />
+        champGroupe="regionId"
+        optionsGroupes={lieux.map((region) => ({ valeur: String(region.id), libelle: region.libelle }))}
+      />}
     </div>
   )
 }

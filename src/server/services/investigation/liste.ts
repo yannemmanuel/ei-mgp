@@ -40,6 +40,8 @@ export function perimetreInvestigations(
  * « Où en est le DOSSIER » (`statutDossierId`) reste, et c'est celui qui renseigne vraiment.
  */
 export type FiltresInvestigations = {
+  recherche?: string;
+  vue?: string;
   enqueteurId?: string;
   parcoursId?: string;
   /** Statut du DOSSIER — désormais le seul statut qui existe pour une investigation. */
@@ -65,6 +67,10 @@ function clauseFiltres(
   // ⚠️ Les deux filtres portent sur la MÊME relation : les écrire l'un après l'autre dans
   // `where.dossiers` ferait perdre le premier. Ils s'accumulent donc dans un seul objet.
   const surLeDossier: Prisma.dossiersWhereInput = {};
+  if (filtres.recherche?.trim()) surLeDossier.reference = { contains: filtres.recherche.trim(), mode: 'insensitive' };
+  const etapesEnCours = ['en_investigation', 'en_attente_information'];
+  if (filtres.vue === 'en_cours') surLeDossier.statuts_dossier = { code: { in: etapesEnCours } };
+  if (filtres.vue === 'historique') surLeDossier.statuts_dossier = { code: { notIn: etapesEnCours } };
   if (filtres.parcoursId) surLeDossier.parcours_id = BigInt(filtres.parcoursId);
   if (filtres.statutDossierId)
     surLeDossier.statut_id = BigInt(filtres.statutDossierId);

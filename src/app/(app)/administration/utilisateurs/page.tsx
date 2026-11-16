@@ -7,7 +7,7 @@ import {
   parcoursParRole,
 } from '@/server/services/administration/habilitations'
 import {
-  listerUtilisateurs,
+  paginerUtilisateurs,
   referentielsComptes,
   rolesDisponibles,
 } from '@/server/services/administration/utilisateurs'
@@ -25,9 +25,11 @@ export default async function PageComptes({
   const brut = parametres.q
   const recherche = (Array.isArray(brut) ? brut[0] : brut) ?? ''
 
-  const [comptes, roles, referentiels, parcoursDesRoles, tousLesParcours, rolesCloisonnes] =
+  const lire = (cle: string) => typeof parametres[cle] === 'string' ? parametres[cle] as string : undefined
+  const filtres = { q: recherche, etat: lire('etat'), role: lire('role'), siteId: lire('siteId'), directionId: lire('directionId') }
+  const [resultat, roles, referentiels, parcoursDesRoles, tousLesParcours, rolesCloisonnes] =
     await Promise.all([
-      listerUtilisateurs(recherche),
+      paginerUtilisateurs(filtres, Number(lire('page') ?? '1')),
       rolesDisponibles(),
       referentielsComptes(),
       parcoursParRole(),
@@ -44,10 +46,13 @@ export default async function PageComptes({
 
     L'attribution par personne n'entre plus dans le calcul : le rôle décide seul.
   */
+  const comptes = resultat.comptes
+  const rolesActifs = new Set(roles.filter((role) => role.actif).map((role) => role.name))
   const perimetre = (c: { roles: string[] }) => {
     const libelles = new Set<string>()
 
     for (const role of c.roles) {
+      if (!rolesActifs.has(role)) continue
       for (const parcours of parcoursDesRoles.get(role) ?? []) libelles.add(parcours.libelle)
     }
 
@@ -56,6 +61,7 @@ export default async function PageComptes({
 
   return (
     <PanneauComptes
+      pagination={{ total: resultat.total, actifs: resultat.actifs, desactives: resultat.desactives, page: resultat.page, pages: resultat.pages }}
       comptes={comptes.map((c) => ({
         id: String(c.id),
         name: c.name,

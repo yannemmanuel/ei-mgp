@@ -14,6 +14,12 @@ function adresses(valeur: unknown): string[] {
   return Array.isArray(valeur) ? valeur.filter((v): v is string => typeof v === 'string') : []
 }
 
+const EVENEMENTS: Record<string, string> = {
+  dossier_affecte: 'Dossier à prendre en charge', statut_change: 'Changement de statut',
+  relance_echeance: 'Échéance proche', alerte_retard_service_mgp: 'Retard — Service MGP',
+  alerte_retard_direction: 'Retard — Direction', circuit_critique: 'Déclaration critique',
+}
+
 export default async function PageGabarits() {
   await exigerPermission('notifications.templates.manage')
 
@@ -24,15 +30,16 @@ export default async function PageGabarits() {
 
   return (
     <EditeurReferentiel
-      titre="Gabarits de notification"
-      description="Les messages envoyés au déclarant. Un modèle sans type de déclaration sert à tous."
+      titre="Modèles de notification"
+      description="Notifications des dossiers vers les équipes ou le déclarant, selon l’événement. Un modèle spécifique au type de déclaration prime sur le modèle général, pour un même événement et canal. Les courriels de remise des accès aux comptes sont gérés séparément."
+      apercuNotification
       colonnes={['Évènement', 'Parcours', 'Canal', 'Objet', 'Destinataires en copie', 'État']}
       lignes={gabarits.map((g) => ({
         id: String(g.id),
         cellules: [
-          g.evenement_code,
+          EVENEMENTS[g.evenement_code] ?? g.evenement_code,
           g.parcours?.libelle ?? 'Tous',
-          g.canal,
+          g.canal === 'email' ? 'E-mail' : g.canal === 'outil' ? 'Boîte de réception' : g.canal,
           g.objet,
           adresses(g.destinataires_email_supplementaires).join(', ') || '—',
           { badge: g.actif ? 'Actif' : 'Inactif', variant: g.actif ? 'default' : 'secondary' },
@@ -48,11 +55,11 @@ export default async function PageGabarits() {
         },
       }))}
       champs={[
-        { type: 'texte', nom: 'evenementCode', libelle: 'Code évènement', requis: true, max: 100 },
+        { type: 'texte', nom: 'evenementCode', libelle: 'Événement (identifiant technique)', requis: true, max: 100 },
         {
           type: 'liste',
           nom: 'parcoursId',
-          libelle: 'Parcours',
+          libelle: 'Type de déclaration',
           vide: 'Tous les parcours',
           options: parcours.map((p) => ({ valeur: String(p.id), libelle: p.libelle })),
         },
@@ -87,7 +94,7 @@ export default async function PageGabarits() {
       actionSupprimer={actionSupprimerGabarit}
       creationPossible
       libelleCreation="Ajouter un gabarit"
-      messageVide="Aucun gabarit : aucune notification ne peut être émise tant que cette liste est vide."
+      messageVide="Aucun modèle de notification de dossier enregistré. Les courriels de remise des accès aux comptes sont gérés séparément."
     />
   )
 }

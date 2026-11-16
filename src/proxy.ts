@@ -15,6 +15,7 @@ import { NextResponse, type NextRequest } from 'next/server'
  */
 const ROUTES_PUBLIQUES = [
   '/login',
+  '/aide-connexion',
   /*
     Lien de première connexion : la personne n'a PAS encore de mot de passe.
 

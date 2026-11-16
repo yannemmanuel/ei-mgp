@@ -41,6 +41,8 @@ export function perimetreActions(
  * Le filtre par responsable, lui, subsiste : il porte sur le nom saisi.
  */
 export type FiltresActions = {
+  vue?: string;
+  recherche?: string;
   statut?: string;
   responsable?: string;
   parcoursId?: string;
@@ -55,6 +57,26 @@ function clauseFiltres(
 ): Prisma.actions_correctivesWhereInput {
   const where: Prisma.actions_correctivesWhereInput = {};
   const dossier: Prisma.dossiersWhereInput = {};
+  if (filtres.vue === 'a_realiser') {
+    where.date_cloture = null;
+    where.AND = [{ statut: { not: 'realisee' } }];
+  }
+  if (filtres.vue === 'en_retard') {
+    const maintenant = new Date();
+    const debutDuJour = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate()));
+    where.date_cloture = null;
+    where.AND = [{ statut: { not: 'realisee' } }, { echeance: { lt: debutDuJour } }];
+  }
+  if (filtres.vue === 'a_verifier') {
+    where.date_cloture = null;
+    where.verification_efficacite = null;
+    where.AND = [{ statut: 'realisee' }];
+  }
+  if (filtres.vue === 'cloturees') where.date_cloture = { not: null };
+  if (filtres.recherche?.trim()) {
+    const contient = { contains: filtres.recherche.trim(), mode: 'insensitive' as const };
+    where.OR = [{ intitule: contient }, { dossiers: { reference: contient } }];
+  }
 
   if (
     filtres.statut &&

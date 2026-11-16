@@ -140,12 +140,16 @@ function VueDossier({ dossier: d, messagerieOuverte }: { dossier: Dossier; messa
 
         <div className="mt-5 flex flex-wrap gap-2">
           <Recapitulatif dossier={d} />
+          {messagerieOuverte && <a href="#echanges-suivi" className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Consulter les échanges avec l’équipe</a>}
         </div>
       </section>
 
-      <FriseEtats dossier={d} />
-
       {messagerieOuverte && <PanneauMessagerie />}
+
+      <details className="rounded-2xl border bg-card p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-secondary-800">Consulter le parcours et l’historique des états</summary>
+        <div className="mt-4"><FriseEtats dossier={d} /></div>
+      </details>
 
       {/*
         Une sortie explicite, et pas seulement l'expiration au bout de trente minutes : sur un

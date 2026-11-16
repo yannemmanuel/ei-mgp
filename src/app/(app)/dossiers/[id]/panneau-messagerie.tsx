@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { EtatAction } from './actions'
@@ -28,7 +28,16 @@ const heureFr = (iso: string) =>
   formaterDateMetier(iso, { dateStyle: 'short', timeStyle: 'short' })
 
 export function PanneauMessagerie({ dossierId, messages, peutEnvoyer }: Props) {
-  const [etat, envoyer, enCours] = useActionState(actionEnvoyerMessageAgent, ETAT)
+  const [brouillon, setBrouillon] = useState('')
+  const [etat, envoyer, enCours] = useActionState(async (precedent: EtatAction, donnees: FormData) => {
+    try {
+      const resultat = await actionEnvoyerMessageAgent(precedent, donnees)
+      if (resultat.succes) setBrouillon('')
+      return resultat
+    } catch {
+      return { erreur: 'L’envoi n’a pas pu être confirmé. Votre texte est conservé ; vérifiez la conversation avant de réessayer.' }
+    }
+  }, ETAT)
   useRetourEnToast(etat)
 
   return (
@@ -58,6 +67,9 @@ export function PanneauMessagerie({ dossierId, messages, peutEnvoyer }: Props) {
             <textarea
               id="corps"
               name="corps"
+              value={brouillon}
+              onChange={(e) => setBrouillon(e.target.value)}
+              readOnly={enCours}
               rows={3}
               required
               minLength={2}

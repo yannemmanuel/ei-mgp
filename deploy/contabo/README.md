@@ -1,5 +1,10 @@
 # Déploiement Contabo
 
+> **Installation Docker existante avec compte délégué `devcsst` :** suivre
+> [la procédure de mise à jour du 16 novembre 2026](MISE-A-JOUR-2026-11-16.md).
+> Les instructions ci-dessous décrivent une autre cible (Node/systemd) et ne doivent pas
+> être appliquées à l'installation existante dans `/opt/apps/ei-mgp/app`.
+
 Cette cible exécute l'application directement avec Node.js 22, derrière Nginx et sous la
 surveillance de systemd. PostgreSQL n'est ni créé, ni réinitialisé par cette procédure.
 

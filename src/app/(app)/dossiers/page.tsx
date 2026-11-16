@@ -61,6 +61,7 @@ export default async function PageDossiers({ searchParams }: PageProps<'/dossier
   }
 
   const filtres = {
+    reference: lire('reference'),
     parcoursId: lire('parcoursId'),
     categorieId: lire('categorieId'),
     statutId: lire('statutId'),
@@ -129,6 +130,7 @@ export default async function PageDossiers({ searchParams }: PageProps<'/dossier
 
   const filtree =
     champs.some((c) => lire(c.cle)) ||
+    Boolean(filtres.reference) ||
     filtres.aMoiDAgir ||
     filtres.nonAffectes
 
@@ -139,6 +141,16 @@ export default async function PageDossiers({ searchParams }: PageProps<'/dossier
         lede="Les déclarations que vous suivez, de la plus récente à la plus ancienne."
         compteur={`${resultat.total} ${resultat.total > 1 ? 'dossiers' : 'dossier'}`}
       />
+
+      <form action="/dossiers" method="get" className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">
+        {Object.entries(params).filter(([cle, valeur]) => cle !== 'reference' && cle !== 'page' && typeof valeur === 'string').map(([cle, valeur]) => <input key={cle} type="hidden" name={cle} value={String(valeur)} />)}
+        <div className="min-w-48 flex-1">
+          <label htmlFor="recherche-reference" className="text-xs font-semibold text-secondary-700">Référence du dossier</label>
+          <input key={filtres.reference ?? ''} id="recherche-reference" type="search" name="reference" defaultValue={filtres.reference} placeholder="Ex. EI-2026-000001" className="mt-1 min-h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+        </div>
+        <button type="submit" className="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Rechercher</button>
+        {filtres.reference && <Link href={{ pathname: '/dossiers', query: Object.fromEntries(Object.entries(params).filter(([cle, valeur]) => cle !== 'reference' && cle !== 'page' && typeof valeur === 'string')) }} className="min-h-10 rounded-lg border px-3 py-2 text-sm hover:bg-muted">Effacer la recherche</Link>}
+      </form>
 
       <BarreFiltres
         base="/dossiers"

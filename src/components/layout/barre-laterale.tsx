@@ -44,7 +44,7 @@ export function BarreLaterale({
       {sections.map((section, index) => (
         <div key={section.titre ?? `section-${index}`} className="space-y-1">
           {section.titre && (
-            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-secondary-400">
+            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-secondary-600">
               {section.titre}
             </p>
           )}

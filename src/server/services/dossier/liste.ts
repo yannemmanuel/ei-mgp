@@ -198,6 +198,7 @@ export function perimetreDossiers(
 export const DIRECTION_NON_RENSEIGNEE = "aucune";
 
 export type FiltresDossiers = {
+  reference?: string;
   parcoursId?: string;
   categorieId?: string;
   statutId?: string;
@@ -249,6 +250,9 @@ function clauseFiltres(
   couverture?: Map<ParcoursCode, CouvertureParcours>,
 ): Prisma.dossiersWhereInput {
   const where: Prisma.dossiersWhereInput = {};
+  if (filtres.reference?.trim()) {
+    where.reference = { contains: filtres.reference.trim(), mode: 'insensitive' };
+  }
 
   if (filtres.parcoursId) where.parcours_id = BigInt(filtres.parcoursId);
   if (filtres.categorieId) where.categorie_id = BigInt(filtres.categorieId);

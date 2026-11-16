@@ -45,9 +45,9 @@ export default async function LayoutApplication({
 
   const libelleDuRole = new Map(libellesRoles.map((r) => [r.name, r.libelle]));
   const rattachement = profil?.sites
-    ? `Site : ${profil.sites.libelle}`
+    ? `CSST : ${profil.sites.libelle}`
     : profil?.directions?.sites
-      ? `Site : ${profil.directions.sites.libelle}`
+      ? `CSST : ${profil.directions.sites.libelle}`
       : profil?.directions
         ? `Direction : ${profil.directions.libelle}`
         : null;

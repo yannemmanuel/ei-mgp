@@ -94,7 +94,7 @@ function FicheInvestigation({ investigation }: { investigation: InvestigationVue
   const [editionVisible, setEditionVisible] = useState(false)
 
   return (
-    <div className="rounded-lg border border-border p-4">
+    <div id={`investigation-${investigation.id}`} className="scroll-mt-28 rounded-lg border border-border p-4 target:border-primary-400 target:ring-2 target:ring-primary-100">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-secondary-900">

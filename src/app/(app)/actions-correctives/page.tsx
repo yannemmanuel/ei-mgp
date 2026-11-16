@@ -5,6 +5,7 @@ import { Wrench } from "lucide-react";
 import { BarreFiltres, type ChampFiltre } from "@/components/layout/barre-filtres";
 import { EnTetePage } from "@/components/layout/en-tete-page";
 import { Pagination } from "@/components/layout/pagination";
+import { OutilsRegistre } from '@/components/layout/outils-registre';
 import { Card } from "@/components/ui/card";
 import { EtatVide } from "@/components/ui/etat-vide";
 import { EtiquetteStatut, type TonStatut } from "@/components/ui/etiquette-statut";
@@ -64,6 +65,8 @@ export default async function PageActionsCorrectives({
     return typeof valeur === "string" && valeur !== "" ? valeur : undefined;
   };
   const filtres = {
+    recherche: lire('recherche'),
+    vue: ['a_realiser', 'en_retard', 'a_verifier', 'cloturees'].includes(lire('vue') ?? '') ? lire('vue') : undefined,
     statut: lire("statut"),
     responsable: lire("responsable"),
     parcoursId: lire("parcoursId"),
@@ -100,7 +103,7 @@ export default async function PageActionsCorrectives({
     { type: "date", cle: "echeanceDebut", libelle: "Échéance à partir du" },
     { type: "date", cle: "echeanceFin", libelle: "Jusqu’au" },
   ];
-  const filtree = champs.some((champ) => filtres[champ.cle as keyof typeof filtres]);
+  const filtree = Boolean(filtres.recherche || filtres.vue) || champs.some((champ) => filtres[champ.cle as keyof typeof filtres]);
 
   return (
     <div className="space-y-5">
@@ -109,6 +112,8 @@ export default async function PageActionsCorrectives({
         lede="Suivez et mettez à jour les actions décidées après investigation, par échéance."
         compteur={`${resultat.total} ${resultat.total > 1 ? "actions" : "action"}`}
       />
+      <OutilsRegistre base="/actions-correctives" parametres={params} recherche={filtres.recherche} placeholder="Référence du dossier ou intitulé de l’action…" vue={filtres.vue ?? 'toutes'} vues={[{ cle: 'toutes', libelle: 'Toutes' }, { cle: 'a_realiser', libelle: 'À réaliser' }, { cle: 'en_retard', libelle: 'En retard' }, { cle: 'a_verifier', libelle: 'Efficacité à vérifier' }, { cle: 'cloturees', libelle: 'Clôturées' }]} />
+      {filtres.vue === 'en_retard' && <p className="text-xs text-muted-foreground">Actions non réalisées dont l’échéance est antérieure à aujourd’hui, même si le recalcul quotidien du statut n’a pas encore eu lieu.</p>}
       <BarreFiltres base="/actions-correctives" champs={champs} valeurs={filtres} />
 
       {resultat.actions.length === 0 ? (
@@ -127,7 +132,7 @@ export default async function PageActionsCorrectives({
               return (
                 <li key={action.id}>
                   <Link
-                    href={`/dossiers/${action.dossiers.id}#actions-correctives`}
+                    href={`/dossiers/${action.dossiers.id}?vue=traitement#action-${action.id}`}
                     className="block rounded-2xl border border-border/80 bg-card p-4 shadow-xs transition-colors hover:border-primary-300 hover:bg-primary-50/30"
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -158,7 +163,7 @@ export default async function PageActionsCorrectives({
                   return (
                     <TableRow key={action.id} className="relative cursor-pointer hover:bg-muted/50">
                       <TableCell className="max-w-xs">
-                        <Link href={`/dossiers/${action.dossiers.id}#actions-correctives`} className="block truncate font-medium after:absolute after:inset-0 hover:underline" title={action.intitule}>{action.intitule}</Link>
+                        <Link href={`/dossiers/${action.dossiers.id}?vue=traitement#action-${action.id}`} className="block truncate font-medium after:absolute after:inset-0 hover:underline" title={action.intitule}>{action.intitule}</Link>
                         <span className="text-caption text-muted-foreground">{action.dossiers.categories.libelle}</span>
                       </TableCell>
                       <TableCell><span className="font-mono text-caption">{action.dossiers.reference}</span><span className="block text-caption text-muted-foreground">{action.dossiers.parcours.libelle}</span></TableCell>

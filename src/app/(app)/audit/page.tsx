@@ -10,6 +10,8 @@ import { actionsConnues, consulterJournal, type LigneAudit } from '@/server/serv
 import { libelleAction, libelleChamp, libelleObjet } from '@/server/services/audit/libelles'
 import { EnTetePage } from '@/components/layout/en-tete-page'
 import { FiltresAudit } from './filtres'
+import { DetailEvenement } from './detail-evenement'
+import { champsModifies } from '@/server/services/audit/changements'
 
 export const metadata: Metadata = { title: 'Journal d’audit' }
 export const dynamic = 'force-dynamic'
@@ -35,12 +37,16 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
   const action = seule(parametres.action)
   const dateDebut = seule(parametres.dateDebut)
   const dateFin = seule(parametres.dateFin)
+  const acteur = seule(parametres.acteur)
+  const reference = seule(parametres.reference)
   const page = Number(seule(parametres.page) || '1')
 
   const [journal, actions] = await Promise.all([
     consulterJournal(
       {
         action,
+        acteur,
+        reference,
         dateDebut: dateDebut === '' ? null : new Date(dateDebut),
         dateFin: dateFin === '' ? null : new Date(dateFin),
       },
@@ -55,6 +61,8 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
     if (action !== '') suivants.set('action', action)
     if (dateDebut !== '') suivants.set('dateDebut', dateDebut)
     if (dateFin !== '') suivants.set('dateFin', dateFin)
+    if (acteur !== '') suivants.set('acteur', acteur)
+    if (reference !== '') suivants.set('reference', reference)
     suivants.set('page', String(numero))
 
     return `/audit?${suivants.toString()}`
@@ -64,13 +72,13 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
     <div className="space-y-6">
       <EnTetePage
         titre="Journal d’audit"
-        lede="Aucune ligne ne peut être modifiée ni supprimée, par personne."
+        lede="Retrouvez un événement et consultez le détail des modifications. Journal en lecture seule."
         compteur={`${journal.total} ${journal.total > 1 ? 'entrées' : 'entrée'}`}
       />
 
       <FiltresAudit
         actions={actions.map((a) => ({ valeur: a, libelle: libelleAction(a) }))}
-        valeurs={{ action, dateDebut, dateFin }}
+        valeurs={{ action, dateDebut, dateFin, acteur, reference }}
       />
 
       {!voitAdresseIp && (
@@ -83,6 +91,14 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
       )}
 
       <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 text-xs">
+          <span className="text-muted-foreground">{journal.total === 0 ? 'Aucun résultat' : `${(journal.page - 1) * 25 + 1}–${Math.min(journal.page * 25, journal.total)} sur ${journal.total} événements`}</span>
+          <nav aria-label="Pagination du journal" className="flex flex-wrap items-center gap-3">
+            {journal.page > 1 && <Link className="rounded-lg border px-3 py-2 hover:bg-muted" href={lien(journal.page - 1)}>Précédent</Link>}
+            <span>Page {journal.page} / {journal.pages}</span>
+            {journal.page < journal.pages && <Link className="rounded-lg border px-3 py-2 hover:bg-muted" href={lien(journal.page + 1)}>Suivant</Link>}
+          </nav>
+        </div>
         <CardContent className="p-0">
           {journal.lignes.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">Aucune entrée.</p>
@@ -90,9 +106,9 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
             <>
             <ul className="divide-y divide-border md:hidden" aria-label="Entrées du journal d’audit">
               {journal.lignes.map((ligne) => (
-                <li key={ligne.id} className="space-y-3 p-4">
+                <li key={ligne.id} className="min-w-0 space-y-3 p-4 [overflow-wrap:anywhere]">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 max-w-full">
                       <p className="text-xs font-medium text-secondary-800">
                         {horodatage(ligne.horodatage)}
                       </p>
@@ -100,7 +116,7 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
                         {ligne.acteur ?? 'Système'}
                       </p>
                     </div>
-                    <Badge variant="secondary" className="font-normal">
+                    <Badge variant="secondary" className="max-w-full whitespace-normal font-normal">
                       {libelleAction(ligne.action)}
                     </Badge>
                   </div>
@@ -113,7 +129,7 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
                     <div>
                       <dt className="text-muted-foreground">Changement</dt>
                       <dd className="mt-1">
-                        <Changement anciennes={ligne.anciennes} nouvelles={ligne.nouvelles} />
+                        <DetailLigne ligne={ligne} voitAdresseIp={voitAdresseIp} />
                       </dd>
                     </div>
                     {voitAdresseIp && (
@@ -159,7 +175,7 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
                         {descriptionObjet(ligne)}
                       </td>
                       <td className="px-4 py-2">
-                        <Changement anciennes={ligne.anciennes} nouvelles={ligne.nouvelles} />
+                        <DetailLigne ligne={ligne} voitAdresseIp={voitAdresseIp} />
                       </td>
                       {voitAdresseIp && (
                         <td className="px-4 py-2 text-caption text-muted-foreground">
@@ -177,7 +193,7 @@ export default async function PageAudit({ searchParams }: PageProps<'/audit'>) {
       </Card>
 
       {journal.pages > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -225,26 +241,37 @@ function Changement({ anciennes, nouvelles }: { anciennes: unknown; nouvelles: u
   const avant = objet(anciennes)
   const apres = objet(nouvelles)
 
-  if (apres === null) return <span className="text-muted-foreground">—</span>
+  const cles = champsModifies(anciennes, nouvelles)
+  if (cles.length === 0) return <p className="text-sm text-muted-foreground">Aucune modification de champ enregistrée pour cet événement.</p>
 
   return (
     <dl className="space-y-0.5 text-caption">
-      {Object.entries(apres).map(([cle, valeur]) => (
-        <div key={cle}>
-          <dt className="inline text-muted-foreground">{libelleChamp(cle)} : </dt>
-          <dd className="inline text-secondary-800">
-            {avant && cle in avant && (
-              <>
-                <span className="line-through opacity-60">{affichable(avant[cle])}</span>{' '}
-                <span aria-hidden="true">→</span>{' '}
-              </>
-            )}
-            {affichable(valeur)}
+      {cles.map((cle) => (
+        <div key={cle} className="space-y-2 rounded-xl border p-3">
+          <dt className="font-semibold text-secondary-900">{libelleChamp(cle)}</dt>
+          <dd className="grid gap-3 whitespace-pre-wrap break-words text-secondary-800 sm:grid-cols-2 [overflow-wrap:anywhere]">
+            <div><span className="mb-1 block font-medium text-muted-foreground">Avant</span>{affichable(avant?.[cle])}</div>
+            <div><span className="mb-1 block font-medium text-primary-700">Après</span>{affichable(apres?.[cle])}</div>
           </dd>
         </div>
       ))}
     </dl>
   )
+}
+
+function DetailLigne({ ligne, voitAdresseIp }: { ligne: LigneAudit; voitAdresseIp: boolean }) {
+  const nombre = champsModifies(ligne.anciennes, ligne.nouvelles).length
+  return <DetailEvenement titre={libelleAction(ligne.action)} resume={nombre > 0 ? `${nombre} champ${nombre > 1 ? 's' : ''} modifié${nombre > 1 ? 's' : ''}` : 'Voir le détail'} enfants={
+    <>
+      <dl className="grid gap-3 rounded-xl bg-muted/40 p-4 text-sm">
+        <div><dt className="text-xs text-muted-foreground">Événement</dt><dd>#{ligne.id} · {horodatage(ligne.horodatage)}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Acteur</dt><dd>{ligne.acteur ?? 'Système ou compte indisponible'}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Élément concerné</dt><dd className="break-words">{descriptionObjet(ligne)}</dd></div>
+        {voitAdresseIp && <div><dt className="text-xs text-muted-foreground">Origine</dt><dd className="break-all">{ligne.adresseIp ?? 'Non renseignée'}<span className="block text-xs">{ligne.agent}</span></dd></div>}
+      </dl>
+      <Changement anciennes={ligne.anciennes} nouvelles={ligne.nouvelles} />
+    </>
+  } />
 }
 
 function objet(valeur: unknown): Record<string, unknown> | null {
@@ -275,5 +302,5 @@ function affichable(valeur: unknown): string {
   if (typeof valeur === 'object') return JSON.stringify(valeur)
 
   const texte = String(valeur)
-  return texte.length > 120 ? `${texte.slice(0, 120)}…` : texte
+  return texte
 }
