@@ -91,6 +91,7 @@ const VERBES: Record<string, string> = {
   statut_change: '— statut changé',
   supprime: 'supprimé',
   supprimee: 'supprimée',
+  supprime_definitivement: 'supprimé définitivement',
   tentative_echouee: '— tentative échouée',
 }
 

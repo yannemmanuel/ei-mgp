@@ -400,10 +400,19 @@ export async function modifierPermissionsRole(
 
   const ligneRole = await prisma.roles.findFirst({
     where: { name: role },
-    select: { id: true, role_has_permissions: { select: { permissions: { select: { id: true, name: true } } } } },
+    select: { id: true, name: true, role_has_permissions: { select: { permissions: { select: { id: true, name: true } } } } },
   })
 
   if (!ligneRole) throw new ErreurWorkflow('Rôle inconnu.')
+
+  if (
+    permissionsVoulues.includes('dossiers.delete.permanent') &&
+    ligneRole.name !== 'administrateur_digital'
+  ) {
+    throw new ErreurWorkflow(
+      'La suppression définitive des déclarations retirées est réservée au rôle Administrateur digital.'
+    )
+  }
 
   const actuelles = new Map(
     ligneRole.role_has_permissions.map((r) => [r.permissions.name, r.permissions.id])
@@ -865,6 +874,12 @@ export async function creerRole(
 
   if (inconnues.length > 0) {
     throw new ErreurWorkflow(`Permission inconnue : ${inconnues.join(', ')}.`)
+  }
+
+  if (role.permissions.includes('dossiers.delete.permanent')) {
+    throw new ErreurWorkflow(
+      'La suppression définitive des déclarations retirées ne peut être attribuée qu’au rôle Administrateur digital.'
+    )
   }
 
   const existant = await prisma.roles.findFirst({

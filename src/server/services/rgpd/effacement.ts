@@ -84,7 +84,8 @@ const CHAMPS_LIBRES = [
  *   `niveau_gravite_id`, les dates   restent calculables sans limite de durée
  *   `lieu`, `ville`                  contraints au référentiel, donc non nominatifs
  *   `site_id`, `direction_id`        rattachement organisationnel, pas une personne
- *   la LIGNE `dossiers` elle-même    RG-03 : un dossier ne se supprime jamais
+ *   la LIGNE `dossiers` elle-même    l'anonymisation de conservation ne la supprime pas ; la
+ *                                    purge exceptionnelle est séparée
  *   la ligne `messages`              conservée vidée de son corps : le FAIT qu'un échange ait eu
  *                                    lieu, et combien, reste une donnée d'instruction
  *   `audit_logs`                     journal en ajout seul (CDC §15). Il consigne des ACTIONS,

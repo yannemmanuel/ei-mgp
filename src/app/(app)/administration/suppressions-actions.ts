@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { revaliderComptes } from "@/server/revalidation";
+import { revaliderComptes, revaliderDossier } from "@/server/revalidation";
 import { utilisateurCourant } from "@/server/auth";
 import { aPermission, type Permission } from "@/server/authz";
 import { ErreurWorkflow } from "@/server/services/dossier/workflow";
@@ -15,6 +15,7 @@ import {
   supprimerSite,
   supprimerStatut,
 } from "@/server/services/administration/suppression";
+import { supprimerDefinitivementDeclaration } from "@/server/services/administration/suppression-definitive";
 
 /**
  * Les suppressions du back-office qui n'existaient pas.
@@ -173,3 +174,32 @@ export const actionSupprimerCompte = actionDeSuppression({
   succes: "Compte supprimé.",
   apresSuppression: revaliderComptes,
 });
+
+/** Purge d'une déclaration retirée ; référence retapée exigée côté serveur également. */
+export async function actionSupprimerDefinitivementDeclaration(
+  _precedent: EtatSuppression,
+  donnees: FormData,
+): Promise<EtatSuppression> {
+  const acteur = await acteurAutorise('dossiers.delete.permanent');
+  if (!acteur) return { erreur: REFUS };
+
+  const id = String(donnees.get('id') ?? '').trim();
+  const reference = String(donnees.get('reference') ?? '').trim();
+  if (!/^[0-9A-HJKMNP-TV-Z]{26}$/i.test(id)) {
+    return { erreur: 'Cette référence de déclaration est invalide.' };
+  }
+  if (!reference) return { erreur: 'Confirmez la suppression en saisissant la référence.' };
+
+  try {
+    await supprimerDefinitivementDeclaration(acteur, id, reference);
+  } catch (erreur) {
+    return { erreur: messageErreur(erreur) };
+  }
+
+  revalidatePath('/administration/conservation');
+  revalidatePath('/audit');
+  revaliderDossier(id);
+  return {
+    succes: 'Déclaration supprimée définitivement. La trace d’audit est conservée.',
+  };
+}

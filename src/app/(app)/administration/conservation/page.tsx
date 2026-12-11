@@ -16,12 +16,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { exigerPermission } from "@/server/auth";
+import { exigerPermission, utilisateurCourant } from "@/server/auth";
+import { aPermission } from "@/server/authz";
 import {
   lirePolitiqueSuppression,
   listerDeclarationsRetirees,
 } from "@/server/services/administration/politique-suppression";
 import { BoutonReintegrer } from "./bouton-reintegrer";
+import { BoutonSuppressionDefinitive } from "./bouton-suppression-definitive";
 import { FormulaireConservation } from "./formulaire";
 
 export const metadata: Metadata = { title: "Administration — Conservation" };
@@ -40,6 +42,10 @@ export default async function PageConservation({
   searchParams,
 }: PageProps<"/administration/conservation">) {
   await exigerPermission("users.manage");
+  const utilisateur = await utilisateurCourant();
+  const peutSupprimerDefinitivement = Boolean(
+    utilisateur && aPermission(utilisateur, 'dossiers.delete.permanent'),
+  );
   const params = await searchParams;
   const vueRetirees = params.vue === 'retirees' || (params.vue !== 'regles' && Boolean(params.recherche || params.page));
   const recherche =
@@ -87,6 +93,12 @@ export default async function PageConservation({
               restaure pas les identités, textes libres ou pièces jointes déjà
               effacés.
             </p>
+            {peutSupprimerDefinitivement && (
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-destructive">
+                La suppression définitive efface irréversiblement la déclaration et ses données liées ;
+                seuls les dossiers retirés, anonymisés et hors contentieux sont éligibles.
+              </p>
+            )}
           </div>
 
           <form method="get" className="flex w-full gap-2 sm:w-auto">
@@ -169,14 +181,23 @@ export default async function PageConservation({
                         </dd>
                       </div>
                     </dl>
-                    <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
                       <span className="text-xs text-amber-700">
                         Dossier anonymisé
                       </span>
-                      <BoutonReintegrer
-                        dossierId={declaration.id}
-                        reference={declaration.reference}
-                      />
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <BoutonReintegrer
+                          dossierId={declaration.id}
+                          reference={declaration.reference}
+                        />
+                        {peutSupprimerDefinitivement && (
+                          <BoutonSuppressionDefinitive
+                            dossierId={declaration.id}
+                            reference={declaration.reference}
+                            bloque={declaration.contentieux}
+                          />
+                        )}
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -192,7 +213,7 @@ export default async function PageConservation({
                     <TableHead>Statut conservé</TableHead>
                     <TableHead>Rattachement</TableHead>
                     <TableHead>Date du retrait</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -214,11 +235,18 @@ export default async function PageConservation({
                       </TableCell>
                       <TableCell>{dateFr(declaration.archive_le)}</TableCell>
                       <TableCell>
-                        <div className="flex justify-end">
+                        <div className="flex flex-wrap justify-end gap-2">
                           <BoutonReintegrer
                             dossierId={declaration.id}
                             reference={declaration.reference}
                           />
+                          {peutSupprimerDefinitivement && (
+                            <BoutonSuppressionDefinitive
+                              dossierId={declaration.id}
+                              reference={declaration.reference}
+                              bloque={declaration.contentieux}
+                            />
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

@@ -15,11 +15,11 @@ vi.mock('@/lib/prisma', () => ({ prisma: {
 } }))
 vi.mock('../../audit/journal', () => ({ journaliser: doubles.audit, MODELES: {} }))
 
-import { modifierPermissionsRole } from '../habilitations'
+import { creerRole, modifierPermissionsRole } from '../habilitations'
 
 beforeEach(() => {
   vi.resetAllMocks()
-  doubles.role.mockResolvedValue({ id: 10n, role_has_permissions: [
+  doubles.role.mockResolvedValue({ id: 10n, name: 'traitant', role_has_permissions: [
     { permissions: { name: 'actions.view', id: 20n } },
   ] })
   doubles.roles.mockResolvedValue([{ name: 'administrateur', actif: true,
@@ -54,5 +54,21 @@ describe('Enregistrement effectif des permissions', () => {
       await expect(modifierPermissionsRole({ id: 1n }, 'traitant', [permission])).rejects.toThrow('Permission inconnue')
     }
     expect(doubles.transaction).not.toHaveBeenCalled()
+  })
+
+  it('réserve la purge définitive au rôle Administrateur digital', async () => {
+    await expect(
+      modifierPermissionsRole({ id: 1n }, 'traitant', ['actions.view', 'dossiers.delete.permanent']),
+    ).rejects.toThrow('réservée au rôle Administrateur digital')
+    expect(doubles.transaction).not.toHaveBeenCalled()
+  })
+
+  it('refuse d’accorder la purge à un rôle créé depuis l’interface', async () => {
+    await expect(creerRole({ id: 1n }, {
+      libelle: 'Superviseur test',
+      description: null,
+      permissions: ['dossiers.delete.permanent'],
+    })).rejects.toThrow('ne peut être attribuée qu’au rôle Administrateur digital')
+    expect(doubles.role).not.toHaveBeenCalled()
   })
 })

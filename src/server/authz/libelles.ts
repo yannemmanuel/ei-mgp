@@ -90,6 +90,12 @@ export const LIBELLES: Record<Permission, LibellePermission> = {
     explication: 'Reprendre un dossier clôturé, avec motif obligatoire.',
     sensibilite: 'ordinaire',
   },
+  'dossiers.delete.permanent': {
+    libelle: 'Supprimer définitivement une déclaration retirée',
+    explication:
+      'Effacer irréversiblement une déclaration déjà retirée et anonymisée. Réservé au rôle administrateur digital et journalisé.',
+    sensibilite: 'gouvernance',
+  },
 
   // --- Investigations ---
   'investigations.view': {
@@ -295,6 +301,7 @@ export const DOMAINES: readonly Domaine[] = [
       'dossiers.status.update',
       'dossiers.close',
       'dossiers.reopen',
+      'dossiers.delete.permanent',
     ],
   },
   {

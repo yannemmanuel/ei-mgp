@@ -9,8 +9,8 @@ import { magasinNomme } from '../../stockage/magasin'
  * séquence de référence (verrou `FOR UPDATE`) et l'affectation automatique. Chaque dossier créé
  * est donc supprimé en fin de test par `nettoyerDossiers()`.
  *
- * La suppression n'existe QUE dans ces utilitaires de test : l'application, elle, n'expose
- * aucune voie de suppression d'un dossier (RG-03).
+ * La suppression dans le workflow n'est pas ouverte aux utilisateurs ; la purge exceptionnelle
+ * porte uniquement sur les retraits manuels anonymisés et ne doit pas servir à nettoyer ces tests.
  */
 
 const MODEL_TYPE_DOSSIER = MODELES.dossier

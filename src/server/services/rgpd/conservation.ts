@@ -10,10 +10,10 @@ import { effacerDonneesPersonnelles } from './effacement'
  *
  * Trois invariants qui ne se négocient pas :
  *
- * - **La ligne `dossiers` n'est JAMAIS supprimée** (RG-03), et les statistiques agrégées doivent
- *   rester calculables sans limite de durée (RG-12). Ce qui disparaît, c'est la donnée
- *   PERSONNELLE — la liste vit dans `effacement.ts`, avec la raison de chaque inclusion et de
- *   chaque exclusion.
+ * - **La conservation automatique ne supprime jamais la ligne `dossiers`** : elle archive et
+ *   anonymise (RG-11/12). Une exception distincte, réservée au rôle Administrateur digital,
+ *   purge uniquement les déclarations retirées manuellement, anonymisées et hors contentieux ;
+ *   le journal d'audit et les agrégats mensuels sont conservés.
  * - **Périmètre limité à `date_cloture IS NOT NULL`.** Un dossier rejeté n'a pas de date de
  *   clôture et n'entre donc jamais dans ce cycle (DT-32) : lui en donner une serait une
  *   extension non demandée.

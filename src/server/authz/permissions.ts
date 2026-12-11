@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   'dossiers.status.update',
   'dossiers.close',
   'dossiers.reopen',
+  'dossiers.delete.permanent',
   // Investigations
   'investigations.view',
   'investigations.create',

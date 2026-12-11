@@ -21,7 +21,8 @@ import { MODELES } from '@/server/modeles'
  *
  * Ces traitements EFFACENT des données personnelles : ce sont les seuls du projet à le faire.
  * Les cas ci-dessous vérifient qu'ils n'effacent que ce qu'ils doivent, quand ils le doivent, et
- * qu'ils ne suppriment jamais le dossier lui-même (RG-03, RG-12).
+ * qu'ils n'effacent pas le dossier lui-même (RG-11/12). La purge exceptionnelle admin est
+ * testée séparément.
  */
 const MODEL_TYPE_DOSSIER = MODELES.dossier
 const dossiersCrees: string[] = []
@@ -147,8 +148,7 @@ describe('Anonymisation à 10 ans', () => {
     // L'identité disparaît…
     expect(await prisma.declaration_identites.count({ where: { dossier_id: id } })).toBe(0)
 
-    // …le dossier survit, marqué. RG-03 interdit sa suppression, RG-12 exige que les
-    // statistiques agrégées restent calculables sans limite de durée.
+    // …le dossier survit, marqué. La conservation automatique ne déclenche pas la purge admin.
     const apres = await prisma.dossiers.findUniqueOrThrow({ where: { id } })
     expect(apres.anonymise_le).not.toBeNull()
     expect(apres.reference).toBeTruthy()

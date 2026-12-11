@@ -139,7 +139,10 @@ export const ROLES = {
   dpo: ['dossiers.view.all', 'rgpd.conservation.manage', 'rgpd.acces.view', 'audit.view'],
 
   // DT-02 : aucun accès aux dossiers, volontairement. Paramétrage technique uniquement.
-  administrateur_digital: ['qrcodes.manage', 'users.manage', 'roles.manage', 'canaux.manage'],
+  administrateur_digital: [
+    'qrcodes.manage', 'users.manage', 'roles.manage', 'canaux.manage',
+    'dossiers.delete.permanent',
+  ],
 
   auditeur: ['dossiers.view.all', 'audit.view', 'reporting.view', 'reporting.export'],
 } as const satisfies Record<string, readonly Permission[]>

@@ -243,8 +243,7 @@ describe('⚠️ L’effacement RGPD atteint tout ce qui identifie', () => {
       expect(tout, `« ${trace} » est encore lisible après anonymisation`).not.toContain(trace)
     }
 
-    // Et le dossier existe toujours : RG-03 interdit sa suppression, RG-12 exige que les
-    // statistiques restent calculables.
+    // L'effacement de conservation seul laisse le dossier anonymisé ; la purge admin est séparée.
     expect(dossier.reference).toBeTruthy()
     expect(dossier.parcours_id).toBeTruthy()
     expect(dossier.niveau_gravite_id).toBeTruthy()

@@ -90,6 +90,7 @@ export async function listerDeclarationsRetirees(
       created_at: true,
       archive_le: true,
       anonymise_le: true,
+      contentieux: true,
       parcours: { select: { libelle: true } },
       statuts_dossier: { select: { libelle_interne: true } },
       sites: { select: { libelle: true } },
