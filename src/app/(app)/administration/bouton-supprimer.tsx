@@ -2,7 +2,13 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BoutonIconeAction } from "@/components/ui/bouton-icone-action";
+import {
+  Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import type { EtatSuppression } from "./suppressions-actions";
 
 const ETAT: EtatSuppression = {};
@@ -44,54 +50,41 @@ export function BoutonSupprimer({
   useEffect(() => {
     if (!etat.succes) return;
     router.refresh();
+    setArme(false);
+    setRefusAnnule(etat);
   }, [etat, router]);
 
   return (
-    <span className="inline-flex min-w-0 max-w-full flex-col items-end gap-1">
-      {arme ? (
-        <form action={envoyer} className="inline-flex max-w-full flex-wrap items-center justify-end gap-2">
-          <input type="hidden" name="id" value={id} />
-          <span className="min-w-0 text-caption text-muted-foreground [overflow-wrap:anywhere]">
-            Supprimer « {nom} » ?
-          </span>
-          <Button
-            type="submit"
-            size="sm"
-            variant="destructive"
-            disabled={enCours}
-          >
-            {enCours ? "Suppression…" : "Confirmer"}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setRefusAnnule(etat);
-              setArme(false);
-            }}
-            disabled={enCours}
-          >
-            Annuler
-          </Button>
-        </form>
-      ) : (
-        <Button size="sm" variant="outline" onClick={() => setArme(true)}>
-          {libelle}
-        </Button>
-      )}
-
-      {/*
-        Le refus reste lisible sous la confirmation jusqu'à son annulation.
-
-        C'est le message qui nomme ce qui cite la ligne — « 30 dossiers » — et renvoie vers la
-        désactivation. Le réduire à une alerte fugace priverait le refus de la moitié qui sert.
-      */}
-      {arme && etat !== refusAnnule && etat.erreur && (
-        <span role="alert" className="max-w-full text-right text-caption text-destructive [overflow-wrap:anywhere] sm:max-w-xs">
-          {etat.erreur}
-        </span>
-      )}
-    </span>
+    <>
+        <BoutonIconeAction
+          icone={Trash2}
+          libelle={`${libelle} « ${nom} »`}
+          danger
+          onClick={() => setArme(true)}
+        />
+        <Dialog open={arme} onOpenChange={(open) => {
+          if (!enCours) {
+            if (!open) setRefusAnnule(etat);
+            setArme(open);
+          }
+        }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{libelle} « {nom} » ?</DialogTitle>
+              <DialogDescription>Cette action est définitive. Les éléments encore utilisés ne pourront pas être supprimés.</DialogDescription>
+            </DialogHeader>
+            <form action={envoyer}>
+              <input type="hidden" name="id" value={id} />
+              <DialogBody>
+                {etat !== refusAnnule && etat.erreur && <p role="alert" className="text-sm text-destructive">{etat.erreur}</p>}
+              </DialogBody>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => { setRefusAnnule(etat); setArme(false); }} disabled={enCours}>Annuler</Button>
+                <Button type="submit" variant="destructive" disabled={enCours}>{enCours ? "Suppression…" : "Confirmer la suppression"}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+    </>
   );
 }

@@ -112,7 +112,7 @@ const champActif = () => screen.getByLabelText("Actif") as HTMLInputElement;
 
 /** Les boutons « Modifier » de chaque ligne, dans l'ordre du tableau. */
 const boutonsModifier = () =>
-  screen.getAllByRole("button", { name: "Modifier" });
+  screen.getAllByRole("button", { name: /^Modifier / });
 
 describe("⚠️ Changer de ligne en cours d’édition", () => {
   it("⚠️ recharge les champs avec les valeurs de la NOUVELLE ligne", async () => {
@@ -125,6 +125,7 @@ describe("⚠️ Changer de ligne en cours d’édition", () => {
     await clavier.click(boutonsModifier()[0]);
     expect(champLibelle().value).toBe("Première");
 
+    await clavier.click(screen.getByRole("button", { name: "Annuler" }));
     await clavier.click(boutonsModifier()[1]);
 
     await waitFor(() =>
@@ -147,6 +148,7 @@ describe("⚠️ Changer de ligne en cours d’édition", () => {
     const clavier = afficher();
 
     await clavier.click(boutonsModifier()[0]);
+    await clavier.click(screen.getByRole("button", { name: "Annuler" }));
     await clavier.click(boutonsModifier()[1]);
 
     const id = document.querySelector<HTMLInputElement>(

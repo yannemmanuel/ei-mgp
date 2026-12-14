@@ -2,15 +2,18 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pencil, Plus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BoutonIconeAction } from "@/components/ui/bouton-icone-action";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EnTetePage } from "@/components/layout/en-tete-page";
 import { useRetourEnToast } from "@/lib/retour-operation";
 import { EditeurMessageNotification } from './notifications/editeur-message';
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { BoutonSupprimer } from "./bouton-supprimer";
 
 /**
  * Éditeur commun aux référentiels d'administration.
@@ -151,14 +154,10 @@ export function EditeurReferentiel({
     actionDeplacer ?? INERTE,
     ETAT,
   );
-  const [etatSuppression, envoyerSuppression, suppressionEnCours] =
-    useActionState(actionSupprimer ?? INERTE, ETAT);
   const [edition, setEdition] = useState<{
     id: string;
     valeurs: ValeursLigne;
   } | null>(null);
-  /** Ligne dont la suppression attend confirmation — un clic ne suffit pas à effacer. */
-  const [aConfirmer, setAConfirmer] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
   const [groupeActif, setGroupeActif] = useState("");
   const [page, setPage] = useState(1);
@@ -172,12 +171,12 @@ export function EditeurReferentiel({
   // l'encart de succès poussait le tableau vers le bas à chaque enregistrement.
   useRetourEnToast(etat);
   useRetourEnToast(etatRang);
-  useRetourEnToast(etatSuppression);
 
   useEffect(() => {
-    if (etat.succes || etatRang.succes || etatSuppression.succes)
+    if (etat.succes || etatRang.succes)
       router.refresh();
-  }, [etat, etatRang, etatSuppression, router]);
+    if (etat.succes) setEdition(null);
+  }, [etat, etatRang, router]);
 
   const groupes = useMemo(() => {
     const trouves = new Map<string, string>();
@@ -244,7 +243,9 @@ export function EditeurReferentiel({
         </div>
       )}
 
-      {edition !== null && (
+      <Dialog open={edition !== null} onOpenChange={(open) => { if (!open && !enCours) setEdition(null); }}>
+      {edition !== null && <DialogContent className="max-w-3xl p-0">
+        <DialogTitle className="sr-only">{edition.id === "" ? libelleCreation : "Modifier une entrée"}</DialogTitle>
         <Card className="border-primary-200 shadow-lg shadow-secondary-900/5">
           <CardHeader className="border-b border-primary-100 bg-gradient-to-r from-primary-50 to-white py-4">
             <div className="flex items-center justify-between gap-4">
@@ -331,7 +332,8 @@ export function EditeurReferentiel({
             </form>
           </CardContent>
         </Card>
-      )}
+      </DialogContent>}
+      </Dialog>
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border/70 bg-secondary-50/60 px-4 py-4 sm:px-5 lg:flex-row lg:items-end lg:justify-between">
@@ -439,34 +441,13 @@ export function EditeurReferentiel({
                           </>
                         )}
 
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="flex-1"
+                        <BoutonIconeAction
+                          icone={Pencil}
+                          libelle={`Modifier ${nom}`}
                           onClick={() => setEdition({ id: ligne.id, valeurs: ligne.valeurs })}
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden />
-                          Modifier
-                        </Button>
+                        />
 
-                        {actionSupprimer &&
-                          (aConfirmer === ligne.id ? (
-                            <form action={envoyerSuppression} className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-destructive/5 p-2">
-                              <input type="hidden" name="id" value={ligne.id} />
-                              <span className="w-full text-caption text-muted-foreground">Confirmer la suppression ?</span>
-                              <Button type="submit" size="sm" variant="destructive" className="flex-1" disabled={suppressionEnCours}>
-                                {suppressionEnCours ? "Suppression…" : "Oui, supprimer"}
-                              </Button>
-                              <Button type="button" size="sm" variant="ghost" className="flex-1" onClick={() => setAConfirmer(null)} disabled={suppressionEnCours}>
-                                Annuler
-                              </Button>
-                            </form>
-                          ) : (
-                            <Button size="sm" variant="ghost" className="flex-1 text-destructive hover:bg-destructive/10" onClick={() => setAConfirmer(ligne.id)}>
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                              Supprimer
-                            </Button>
-                          ))}
+                        {actionSupprimer && <BoutonSupprimer id={ligne.id} nom={String(nom)} action={actionSupprimer} />}
                       </div>
                     </li>
                   );
@@ -485,7 +466,7 @@ export function EditeurReferentiel({
                         {colonne}
                       </th>
                     ))}
-                    <th className="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-secondary-500">
+                    <th className={`${actionDeplacer ? "w-36" : "w-24"} px-4 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-secondary-500`}>
                       Actions
                     </th>
                   </tr>
@@ -520,8 +501,8 @@ export function EditeurReferentiel({
                             )}
                           </td>
                         ))}
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center justify-end gap-1">
+                        <td className={`${actionDeplacer ? "w-36" : "w-24"} whitespace-nowrap px-4 py-3.5 align-middle`}>
+                          <div className="inline-flex w-full items-center justify-end gap-0.5">
                             {actionDeplacer && (
                               <>
                                 <BoutonRang
@@ -544,66 +525,18 @@ export function EditeurReferentiel({
                               </>
                             )}
 
-                            <Button
-                              size="sm"
-                              variant="outline"
+                            <BoutonIconeAction
+                              icone={Pencil}
+                              libelle={`Modifier ${String(nom)}`}
                               onClick={() =>
                                 setEdition({
                                   id: ligne.id,
                                   valeurs: ligne.valeurs,
                                 })
                               }
-                            >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden />
-                              Modifier
-                            </Button>
+                            />
 
-                            {actionSupprimer &&
-                              (aConfirmer === ligne.id ? (
-                                /* Deux temps : effacer est irréversible, un clic isolé ne suffit pas. */
-                                <form
-                                  action={envoyerSuppression}
-                                  className="flex items-center gap-1"
-                                >
-                                  <input
-                                    type="hidden"
-                                    name="id"
-                                    value={ligne.id}
-                                  />
-                                  <span className="text-caption text-muted-foreground">
-                                    Confirmer ?
-                                  </span>
-                                  <Button
-                                    type="submit"
-                                    size="sm"
-                                    variant="destructive"
-                                    disabled={suppressionEnCours}
-                                  >
-                                    {suppressionEnCours
-                                      ? "Suppression…"
-                                      : "Oui, supprimer"}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => setAConfirmer(null)}
-                                    disabled={suppressionEnCours}
-                                  >
-                                    Annuler
-                                  </Button>
-                                </form>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="text-destructive hover:bg-destructive/10"
-                                  onClick={() => setAConfirmer(ligne.id)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                                  Supprimer
-                                </Button>
-                              ))}
+                            {actionSupprimer && <BoutonSupprimer id={ligne.id} nom={String(nom)} action={actionSupprimer} />}
                           </div>
                         </td>
                       </tr>

@@ -22,6 +22,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BoutonIconeAction } from "@/components/ui/bouton-icone-action";
 import { EnTetePage } from "@/components/layout/en-tete-page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ import {
   type EtatCompte,
 } from "./actions";
 import { useRetourEnToast } from "@/lib/retour-operation";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export type CompteVue = {
   id: string;
@@ -169,72 +171,6 @@ export function PanneauComptes({
     router.push(`/administration/utilisateurs?${suivants}`);
   }
 
-  if (creation) {
-    return (
-      <div className="space-y-6">
-        <EnTetePage
-          titre="Créer un utilisateur"
-          lede="Renseignez son identité, son rattachement puis les accès nécessaires à sa mission."
-          mailles={[
-            { libelle: "Administration", href: "/administration" },
-            { libelle: "Utilisateurs", href: "/administration/utilisateurs" },
-            { libelle: "Nouveau compte" },
-          ]}
-          actions={
-            <Button
-              variant="outline"
-              onClick={() => setCreation(false)}
-              className="gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden />
-              Retour aux utilisateurs
-            </Button>
-          }
-        />
-
-        <ol
-          className="grid gap-2 sm:grid-cols-3"
-          aria-label="Étapes de création du compte"
-        >
-          {[
-            ["1", "Informations", "Identité professionnelle"],
-            ["2", "Organisation", "CSST et direction"],
-            ["3", "Accès", "Rôles et visibilité"],
-          ].map(([numero, titre, aide]) => (
-            <li
-              key={numero}
-              className="flex items-center gap-3 rounded-xl border border-primary-100 bg-primary-50/55 px-4 py-3"
-            >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-700 text-xs font-bold text-white">
-                {numero}
-              </span>
-              <span>
-                <span className="block text-xs font-semibold text-secondary-900">
-                  {titre}
-                </span>
-                <span className="block text-[11px] text-muted-foreground">
-                  {aide}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-
-        <div className="mx-auto w-full max-w-5xl">
-          <FormulaireCompte
-            key="creation"
-            compte={null}
-            roles={roles}
-            parcours={parcours}
-            directions={directions}
-            sites={sites}
-            onFermer={() => setCreation(false)}
-          />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       <EnTetePage
@@ -278,8 +214,11 @@ export function PanneauComptes({
         />
       </section>
 
-      {(creation || edition !== null) && (
-        /*
+      <Dialog open={creation || edition !== null} onOpenChange={(open) => { if (!open) { setCreation(false); setEdition(null); } }}>
+      {(creation || edition !== null) && <DialogContent className="max-w-5xl p-0">
+        <DialogTitle className="sr-only">{creation ? "Créer un utilisateur" : `Modifier ${edition?.name ?? "un utilisateur"}`}</DialogTitle>
+        {creation && <div className="border-b px-6 pt-5 pb-3"><ol className="grid gap-2 sm:grid-cols-3" aria-label="Étapes de création du compte">{[["1", "Informations", "Identité professionnelle"], ["2", "Organisation", "CSST et direction"], ["3", "Accès", "Rôles et visibilité"]].map(([numero, titre, aide]) => <li key={numero} className="flex items-center gap-3 rounded-xl border border-primary-100 bg-primary-50/55 px-4 py-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-700 text-xs font-bold text-white">{numero}</span><span><span className="block text-xs font-semibold text-secondary-900">{titre}</span><span className="block text-[11px] text-muted-foreground">{aide}</span></span></li>)}</ol></div>}
+        {/*
          * `key` : le formulaire est REMONTÉ dès qu'il change de compte.
          *
          * Ses champs sont non contrôlés — ils reçoivent `defaultValue`, que React ne lit qu'au
@@ -291,7 +230,7 @@ export function PanneauComptes({
          *
          * Remonter réinitialise aussi l'état de la Server Action — le mot de passe initial
          * affiché ne peut plus survivre à un changement de compte.
-         */
+         */}
         <FormulaireCompte
           key={edition?.id ?? "creation"}
           compte={edition}
@@ -304,7 +243,8 @@ export function PanneauComptes({
             setEdition(null);
           }}
         />
-      )}
+      </DialogContent>}
+      </Dialog>
 
       <Card className="p-3 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -460,17 +400,14 @@ export function PanneauComptes({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-3">
-                      <Button
-                        size="sm"
-                        variant="outline"
+                      <BoutonIconeAction
+                        icone={Pencil}
+                        libelle={`Modifier ${compte.name}`}
                         onClick={() => {
                           setCreation(false);
                           setEdition(compte);
                         }}
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden />
-                        Modifier
-                      </Button>
+                      />
                       <BoutonSupprimer
                         id={compte.id}
                         nom={compte.name}
@@ -487,7 +424,7 @@ export function PanneauComptes({
                     <col className="w-[28%]" />
                     <col className="w-[32%]" />
                     <col className="w-[22%]" />
-                    <col className="w-[18%]" />
+                    <col className="w-32" />
                   </colgroup>
                   <thead className="bg-secondary-50/70">
                     <tr className="border-b border-border text-left">
@@ -622,19 +559,16 @@ export function PanneauComptes({
                             </div>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <div className="flex flex-col items-end gap-2 xl:flex-row xl:items-start xl:justify-end">
-                            <Button
-                              size="sm"
-                              variant="outline"
+                        <td className="w-32 whitespace-nowrap px-3 py-3.5 align-middle">
+                          <div className="inline-flex w-full items-center justify-end gap-0.5">
+                            <BoutonIconeAction
+                              icone={Pencil}
+                              libelle={`Modifier ${compte.name}`}
                               onClick={() => {
                                 setCreation(false);
                                 setEdition(compte);
                               }}
-                            >
-                              <Pencil className="h-4 w-4" aria-hidden />
-                              Modifier
-                            </Button>
+                            />
 
                             {/*
                             ⚠️ Refusé dès que le compte a laissé une trace — une connexion suffit,

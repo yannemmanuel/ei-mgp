@@ -29,7 +29,7 @@ describe('Confirmation de la suppression définitive', () => {
       />,
     )
 
-    await utilisateur.click(screen.getByRole('button', { name: 'Supprimer définitivement' }))
+    await utilisateur.click(screen.getByRole('button', { name: 'Supprimer définitivement la déclaration TEST-2026-000001' }))
     const saisie = screen.getByRole('textbox', { name: 'Référence de confirmation pour TEST-2026-000001' })
     const confirmer = screen.getByRole('button', { name: 'Confirmer la suppression' })
 
@@ -55,6 +55,6 @@ describe('Confirmation de la suppression définitive', () => {
     )
 
     expect(screen.getByText('Contentieux actif — purge interdite').textContent).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Supprimer définitivement la déclaration/ })).toBeNull()
   })
 })

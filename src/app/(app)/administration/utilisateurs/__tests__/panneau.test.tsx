@@ -36,6 +36,13 @@ vi.mock('../../suppressions-actions', () => ({
   actionSupprimerCompte: async () => ({}),
 }))
 
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    notifications: { findMany: async () => [], deleteMany: async () => ({ count: 0 }) },
+    audit_logs: { findFirst: async () => null, deleteMany: async () => ({ count: 0 }) },
+  },
+}))
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
@@ -86,18 +93,19 @@ function afficher() {
 
 afterEach(cleanup)
 
-const modifier = (indice: number) => screen.getAllByRole('button', { name: 'Modifier' })[indice]
+const modifier = (indice: number) => screen.getAllByRole('button', { name: /^Modifier / })[indice]
 const champNom = () => screen.getByLabelText(/^Nom/i) as HTMLInputElement
 const champEmail = () => screen.getByLabelText(/Adresse e-mail/i) as HTMLInputElement
 
-describe('Passer d’un compte à l’autre sans refermer le formulaire', () => {
+describe('Passer d’un compte à l’autre dans le formulaire modal', () => {
   it('affiche le compte réellement sélectionné', async () => {
     const utilisateur = afficher()
 
     await utilisateur.click(modifier(0))
     await waitFor(() => expect(champNom().value).toBe('Alice Kouamé'))
 
-    // Rien n'empêche de cliquer « Modifier » sur une autre ligne : le formulaire reste ouvert.
+    // Le dialogue rend l’annuaire inactif : on ferme d’abord, puis on ouvre l’autre compte.
+    await utilisateur.click(screen.getByRole('button', { name: /Annuler/i }))
     await utilisateur.click(modifier(1))
 
     await waitFor(() => expect(champNom().value, 'le formulaire montre un autre compte').toBe('Bakary Traoré'))
@@ -113,6 +121,7 @@ describe('Passer d’un compte à l’autre sans refermer le formulaire', () => 
     await utilisateur.click(modifier(0))
     await waitFor(() => expect(champNom().value).toBe('Alice Kouamé'))
 
+    await utilisateur.click(screen.getByRole('button', { name: /Annuler/i }))
     await utilisateur.click(modifier(1))
     await utilisateur.click(screen.getByRole('button', { name: /Enregistrer/i }))
 

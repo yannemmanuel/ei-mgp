@@ -6,7 +6,7 @@ import {
   actionSupprimerDirection,
   actionSupprimerSite,
 } from "../suppressions-actions";
-import { Building2, MapPin } from "lucide-react";
+import { Building2, MapPin, Pencil } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   useActualiserApresSucces,
@@ -14,10 +14,12 @@ import {
 } from "@/lib/retour-operation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BoutonIconeAction } from "@/components/ui/bouton-icone-action";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EnTetePage } from "@/components/layout/en-tete-page";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { EtatFormulaire } from "../editeur-referentiel";
 import {
   actionEnregistrerDirection,
@@ -125,6 +127,9 @@ export function PanneauOrganisation({
         {(recherche || selection !== 'tous') && <Button variant="outline" size="sm" onClick={() => { setRecherche(''); setSelection('tous'); }}>Réinitialiser</Button>}
       </div>
 
+      <Dialog open={creation !== null || siteEnEdition !== null || directionEnEdition !== null} onOpenChange={(open) => { if (!open) fermer(); }}>
+      {(creation !== null || siteEnEdition !== null || directionEnEdition !== null) && <DialogContent className="max-w-3xl p-0">
+      <DialogTitle className="sr-only">{creation === "site" ? "Ajouter un CSST" : creation === "direction" ? "Ajouter une direction" : siteEnEdition ? `Modifier ${siteEnEdition.libelle}` : `Modifier ${directionEnEdition?.libelle ?? "une direction"}`}</DialogTitle>
       {creation === "site" && <FormulaireSite onFermer={fermer} />}
       {/*
         `key` : même raison qu'au panneau des comptes (`utilisateurs/panneau.tsx`).
@@ -152,6 +157,8 @@ export function PanneauOrganisation({
           onFermer={fermer}
         />
       )}
+      </DialogContent>}
+      </Dialog>
 
       {orphelines.length > 0 && (
         <Alert>
@@ -253,9 +260,11 @@ function BlocSite({
             <Badge variant="secondary">
               {site.comptes} compte{site.comptes > 1 ? "s" : ""}
             </Badge>
-            <Button size="sm" variant="outline" onClick={onModifier}>
-              Modifier
-            </Button>
+            <BoutonIconeAction
+              icone={Pencil}
+              libelle={`Modifier le CSST ${site.libelle}`}
+              onClick={onModifier}
+            />
             {/* Refusé tant qu'une direction, un dossier ou un compte s'y rattache — le message le
                 dit, et renvoie vers la désactivation. */}
             <BoutonSupprimer
@@ -331,13 +340,11 @@ function ListeDirections({
               sites={sites}
               siteCourant={siteCourant}
             />
-            <Button
-              size="sm"
-              variant="ghost"
+            <BoutonIconeAction
+              icone={Pencil}
+              libelle={`Modifier la direction ${direction.libelle}`}
               onClick={() => onModifier(direction)}
-            >
-              Modifier
-            </Button>
+            />
             {/* Refusé tant qu'un dossier, un poste ou un compte la cite — y compris comme
                 direction du DÉCLARANT, qui est un second rattachement au même dossier. */}
             <BoutonSupprimer
