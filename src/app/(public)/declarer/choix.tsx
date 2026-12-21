@@ -52,7 +52,7 @@ export function ChoixParcours() {
 
   if (etape === "plainte") {
     return (
-      <div className="mx-auto max-w-2xl">
+      <div className="apparition-courte mx-auto max-w-2xl">
         <button
           type="button"
           onClick={() => setEtape("nature")}
@@ -83,7 +83,7 @@ export function ChoixParcours() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="apparition-courte mx-auto max-w-2xl">
       <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary-700">
         Déposer un signalement
       </p>
@@ -156,7 +156,7 @@ export function ChoixParcours() {
 }
 
 const CLASSES_CARTE =
-  "group flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl border border-border/80 bg-card p-4 text-left shadow-[0_8px_28px_rgba(18,33,59,0.05)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-[0_16px_40px_rgba(18,33,59,0.09)] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:gap-3 sm:p-5";
+  "group flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl border border-border/80 bg-card p-4 text-left shadow-[0_8px_28px_rgba(18,33,59,0.05)] transition-[border-color,box-shadow,translate] duration-200 motion-safe:hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-[0_16px_40px_rgba(18,33,59,0.09)] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:gap-3 sm:p-5";
 
 function ContenuCarte({
   titre,
@@ -191,7 +191,7 @@ function ContenuCarte({
         </span>
       </span>
       <span className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-xl border border-primary-200/60 bg-primary-50 text-primary-700 transition-colors group-hover:bg-primary-100 sm:ml-2 sm:size-9">
-        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+        <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
       </span>
     </>
   );

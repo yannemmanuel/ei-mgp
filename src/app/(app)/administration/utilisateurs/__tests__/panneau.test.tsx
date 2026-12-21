@@ -16,8 +16,10 @@ import type { EtatCompte } from '../actions'
  * routeur. Rien de la logique du panneau ne l'est.
  */
 const soumissions: FormData[] = []
+const changer = vi.fn(async (_id: string, _actif: boolean) => ({ succes: 'Accès modifié' }))
 
 vi.mock('../actions', () => ({
+  actionChangerActivite: changer,
   actionEnregistrerCompte: async (_etat: EtatCompte, donnees: FormData): Promise<EtatCompte> => {
     soumissions.push(donnees)
     return {}
@@ -44,7 +46,7 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }))
 
@@ -74,12 +76,13 @@ const compte = (id: string, name: string, email: string) => ({
 const ALICE = compte('01', 'Alice Kouamé', 'alice@example.ci')
 const BAKARY = compte('02', 'Bakary Traoré', 'bakary@example.ci')
 
-function afficher() {
+function afficher(actif = true) {
+  changer.mockClear()
   soumissions.length = 0
 
   render(
     <PanneauComptes
-      comptes={[ALICE, BAKARY]}
+      comptes={[{ ...ALICE, actif }, { ...BAKARY, estMoi: true }]}
       roles={[{ nom: 'agent', libelle: 'Agent', actif: true, parcours: ['grief_employe'] }]}
       parcours={[{ code: 'grief_employe', libelle: 'Grief / plainte (Employé)' }]}
       directions={[{ id: '1', libelle: 'Direction Exploitation' }]}
@@ -92,6 +95,29 @@ function afficher() {
 }
 
 afterEach(cleanup)
+
+describe('Accès depuis la colonne Actions', () => {
+  it.each([true, false])('confirme le nouvel état sans envoyer le formulaire (actif : %s)', async (actif) => {
+    const utilisateur = afficher(actif)
+    const controles = screen.getAllByRole('switch', { name: /Alice/ })
+    expect(controles).toHaveLength(2)
+    const bouton = controles[actif ? 0 : 1]
+    expect(bouton.getAttribute('aria-checked')).toBe(String(actif))
+    await utilisateur.click(bouton)
+    await utilisateur.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(changer).not.toHaveBeenCalled()
+    await utilisateur.click(bouton)
+    await utilisateur.click(screen.getByRole('button', { name: actif ? 'Désactiver' : 'Réactiver' }))
+    expect(changer).toHaveBeenCalledWith(ALICE.id, !actif)
+    expect(soumissions).toHaveLength(0)
+  })
+
+  it('bloque le changement de son propre accès', () => {
+    afficher()
+    const boutons = screen.getAllByRole('switch', { name: /Bakary/ })
+    expect(boutons.every((bouton) => (bouton as HTMLButtonElement).disabled)).toBe(true)
+  })
+})
 
 const modifier = (indice: number) => screen.getAllByRole('button', { name: /^Modifier / })[indice]
 const champNom = () => screen.getByLabelText(/^Nom/i) as HTMLInputElement

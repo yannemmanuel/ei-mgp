@@ -152,7 +152,7 @@ function FicheQrCode({ code }: { code: QrCodeVue }) {
   useActualiserApresSucces(etatBascule);
 
   return (
-    <Card className="group overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg">
+    <Card className="group overflow-hidden p-0 transition-[translate,border-color,box-shadow] duration-200 motion-safe:hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg">
       <div className="h-1.5 bg-gradient-to-r from-primary-600 via-primary-400 to-accent-500" />
       <div className="p-5">
         <div className="flex items-start justify-between gap-2">

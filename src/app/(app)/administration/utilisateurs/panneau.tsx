@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -31,13 +32,15 @@ import { BoutonSupprimer } from "../bouton-supprimer";
 import { actionSupprimerCompte } from "../suppressions-actions";
 import {
   actionEnregistrerCompte,
+  actionChangerActivite,
   actionRegenererMotDePasse,
   type EtatCompte,
 } from "./actions";
 import { useRetourEnToast } from "@/lib/retour-operation";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
 export type CompteVue = {
+  estMoi?: boolean;
   id: string;
   name: string;
   email: string;
@@ -107,6 +110,30 @@ function initiales(nom: string): string {
     .toUpperCase();
 }
 
+function InterrupteurCompte({ compte, demander }: {
+  compte: CompteVue;
+  demander: (compte: CompteVue) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={compte.actif}
+      aria-label={`Compte actif : ${compte.name}`}
+      aria-haspopup="dialog"
+      disabled={compte.estMoi}
+      title={compte.estMoi ? "Vous ne pouvez pas désactiver votre compte" :
+        `${compte.actif ? "Désactiver" : "Réactiver"} le compte de ${compte.name}`}
+      onClick={() => demander(compte)}
+      className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-primary-800 disabled:cursor-not-allowed disabled:opacity-50 md:h-8"
+    >
+      <span aria-hidden className="flex h-5 w-9 items-center rounded-full bg-slate-500 p-0.5 transition-colors group-aria-checked:bg-primary-700">
+        <span className="size-4 rounded-full bg-white shadow-sm group-aria-checked:translate-x-4 motion-safe:transition-transform motion-safe:duration-200" />
+      </span>
+    </button>
+  );
+}
+
 export function PanneauComptes({
   comptes,
   roles,
@@ -130,6 +157,22 @@ export function PanneauComptes({
   // Les comptes portent des identifiants techniques ; le tableau affiche des noms.
   const libelleDuRole = new Map(roles.map((r) => [r.nom, r.libelle]));
   const [edition, setEdition] = useState<CompteVue | null>(null);
+  const [cible, setCible] = useState<CompteVue | null>(null);
+  const [enCours, lancer] = useTransition();
+
+  function confirmer(compte: CompteVue) {
+    lancer(async () => {
+      try {
+        const retour = await actionChangerActivite(compte.id, !compte.actif);
+        if (retour.succes) toast.success(retour.succes);
+        else toast.error(retour.erreur ?? "Modification impossible.");
+      } catch {
+        toast.error("Réponse indisponible. Vérifiez l’état du compte avant de réessayer.");
+      }
+      setCible(null);
+      router.refresh();
+    });
+  }
   const [creation, setCreation] = useState(false);
   const [page, setPage] = useState(1);
   const total = pagination?.total ?? comptes.length;
@@ -190,6 +233,27 @@ export function PanneauComptes({
         }
       />
 
+      <Dialog open={!!cible} onOpenChange={(ouvert) => { if (!ouvert && !enCours) setCible(null); }}>
+        {cible && (
+          <DialogContent closeDisabled={enCours} className="overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{cible.actif ? "Désactiver" : "Réactiver"} le compte de {cible.name} ?</DialogTitle>
+              <DialogDescription>
+                {cible.actif
+                  ? "L’accès sera coupé dès la prochaine requête. Les rôles et l’historique seront conservés."
+                  : "La personne retrouvera l’accès avec ses rôles et habilitations actuels."}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" disabled={enCours} onClick={() => setCible(null)}>Annuler</Button>
+              <Button variant={cible.actif ? "destructive" : "default"} disabled={enCours} onClick={() => confirmer(cible)}>
+                {enCours ? "Mise à jour…" : cible.actif ? "Désactiver" : "Réactiver"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
       <section
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
         aria-label="Synthèse des utilisateurs"
@@ -215,9 +279,8 @@ export function PanneauComptes({
       </section>
 
       <Dialog open={creation || edition !== null} onOpenChange={(open) => { if (!open) { setCreation(false); setEdition(null); } }}>
-      {(creation || edition !== null) && <DialogContent className="max-w-5xl p-0">
+      {(creation || edition !== null) && <DialogContent className="max-w-5xl p-0" closeLabel="Fermer le formulaire">
         <DialogTitle className="sr-only">{creation ? "Créer un utilisateur" : `Modifier ${edition?.name ?? "un utilisateur"}`}</DialogTitle>
-        {creation && <div className="border-b px-6 pt-5 pb-3"><ol className="grid gap-2 sm:grid-cols-3" aria-label="Étapes de création du compte">{[["1", "Informations", "Identité professionnelle"], ["2", "Organisation", "CSST et direction"], ["3", "Accès", "Rôles et visibilité"]].map(([numero, titre, aide]) => <li key={numero} className="flex items-center gap-3 rounded-xl border border-primary-100 bg-primary-50/55 px-4 py-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-700 text-xs font-bold text-white">{numero}</span><span><span className="block text-xs font-semibold text-secondary-900">{titre}</span><span className="block text-[11px] text-muted-foreground">{aide}</span></span></li>)}</ol></div>}
         {/*
          * `key` : le formulaire est REMONTÉ dès qu'il change de compte.
          *
@@ -400,6 +463,7 @@ export function PanneauComptes({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-3">
+                      <InterrupteurCompte compte={compte} demander={setCible} />
                       <BoutonIconeAction
                         icone={Pencil}
                         libelle={`Modifier ${compte.name}`}
@@ -424,7 +488,7 @@ export function PanneauComptes({
                     <col className="w-[28%]" />
                     <col className="w-[32%]" />
                     <col className="w-[22%]" />
-                    <col className="w-32" />
+                    <col className="w-36" />
                   </colgroup>
                   <thead className="bg-secondary-50/70">
                     <tr className="border-b border-border text-left">
@@ -559,8 +623,9 @@ export function PanneauComptes({
                             </div>
                           )}
                         </td>
-                        <td className="w-32 whitespace-nowrap px-3 py-3.5 align-middle">
+                        <td className="w-36 whitespace-nowrap px-3 py-3.5 align-middle">
                           <div className="inline-flex w-full items-center justify-end gap-0.5">
+                            <InterrupteurCompte compte={compte} demander={setCible} />
                             <BoutonIconeAction
                               icone={Pencil}
                               libelle={`Modifier ${compte.name}`}
@@ -690,6 +755,7 @@ function FormulaireCompte({
   useRetourEnToast(etat);
   const router = useRouter();
   const etatTraite = useRef<EtatCompte | null>(null);
+  const contenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!etat.succes || etatTraite.current === etat) return;
@@ -700,6 +766,7 @@ function FormulaireCompte({
     // Un secret affiché une seule fois doit rester à l'écran jusqu'à ce que l'administrateur
     // l'ait copié. Dans les autres cas, revenir à la liste montre immédiatement le résultat.
     if (!etat.motDePasseInitial) onFermer();
+    else if (contenuRef.current) contenuRef.current.scrollTop = 0;
   }, [etat, onFermer, router]);
 
   /*
@@ -741,8 +808,8 @@ function FormulaireCompte({
   const proposes = parcours.filter((p) => attribuables.has(p.code));
 
   return (
-    <Card className="border-primary-200 shadow-lg shadow-secondary-900/5">
-      <CardHeader className="border-b border-primary-100 bg-gradient-to-r from-primary-50 to-white py-4">
+    <Card className="min-h-0 gap-0 border-0 py-0 shadow-none">
+      <CardHeader className="border-b border-primary-100 bg-gradient-to-r from-primary-50 to-white py-4 pr-14">
         <div className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-primary-700 shadow-xs ring-1 ring-primary-100">
@@ -761,18 +828,9 @@ function FormulaireCompte({
               </p>
             </div>
           </div>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            onClick={onFermer}
-            aria-label="Fermer le formulaire"
-          >
-            <X className="h-4 w-4" />
-          </Button>
         </div>
       </CardHeader>
-      <CardContent className="pt-5">
+      <CardContent ref={contenuRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-5">
         {/*
           Ce que l'administrateur doit savoir après une création, selon la voie empruntée.
 
@@ -872,12 +930,6 @@ function FormulaireCompte({
                   defaultValue={compte?.name ?? ""}
                   className="mt-1"
                 />
-                {!compte && (
-                  <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
-                    L’invitation de première connexion sera envoyée à cette
-                    adresse si la messagerie est configurée.
-                  </p>
-                )}
               </div>
 
               <div>
@@ -893,8 +945,15 @@ function FormulaireCompte({
                   type="email"
                   required
                   defaultValue={compte?.email ?? ""}
+                  aria-describedby={!compte ? "aide-invitation" : undefined}
                   className="mt-1"
                 />
+                {!compte && (
+                  <p id="aide-invitation" className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
+                    L’invitation de première connexion sera envoyée à cette
+                    adresse si la messagerie est configurée.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1011,7 +1070,7 @@ function FormulaireCompte({
             </div>
           </section>
 
-          <fieldset className="rounded-xl border border-border/70 p-4 sm:p-5">
+          <fieldset className="min-w-0 rounded-xl border border-border/70 p-4 sm:p-5">
             <legend className="px-2 text-sm font-semibold text-secondary-900">
               Rôles attribués
             </legend>
@@ -1031,7 +1090,7 @@ function FormulaireCompte({
                 return (
                   <label
                     key={role.nom}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/70 p-3 text-sm transition-colors hover:bg-secondary-50 has-[:checked]:border-primary-200 has-[:checked]:bg-primary-50/60"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/70 p-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-primary-700 hover:bg-secondary-50 has-[:checked]:border-primary-200 has-[:checked]:bg-primary-50/60"
                   >
                     <input
                       type="checkbox"
@@ -1079,7 +1138,7 @@ function FormulaireCompte({
             rôles cochés juste au-dessus. On la lit au moment où l'on coche, sans avoir à ouvrir
             un second écran pour deviner le résultat.
           */}
-          <fieldset className="rounded-xl border border-secondary-100 bg-secondary-50/55 p-4 sm:p-5">
+          <fieldset className="min-w-0 rounded-xl border border-secondary-100 bg-secondary-50/55 p-4 sm:p-5">
             <legend className="px-2 text-sm font-semibold text-secondary-900">
               Ce que ce compte verra
             </legend>
@@ -1170,7 +1229,7 @@ function RegenerationMotDePasse({ compte }: { compte: CompteVue }) {
   return (
     <form
       action={envoyer}
-      className="mt-6 space-y-2 border-t border-border pt-4"
+      className="mt-6 space-y-2 border-t border-border pt-4 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2"
     >
       <input type="hidden" name="id" value={compte.id} />
 

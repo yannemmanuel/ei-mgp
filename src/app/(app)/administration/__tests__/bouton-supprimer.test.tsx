@@ -13,6 +13,18 @@ vi.mock('@/lib/prisma', () => ({ prisma: {
 afterEach(cleanup)
 
 describe('Annulation de la suppression', () => {
+  it('nomme la cible et attend la confirmation avant de soumettre son identifiant', async () => {
+    const utilisateur = userEvent.setup()
+    const action = vi.fn(async (_etat: unknown, _donnees: FormData) => ({}))
+    render(<BoutonSupprimer id="42" nom="CSST Alpha" action={action} />)
+    await utilisateur.click(screen.getByRole('button', { name: 'Supprimer « CSST Alpha »' }))
+    expect(screen.getByRole('dialog', { name: 'Supprimer « CSST Alpha » ?' })).toBeDefined()
+    expect(action).not.toHaveBeenCalled()
+    await utilisateur.click(screen.getByRole('button', { name: 'Confirmer la suppression' }))
+    expect(action).toHaveBeenCalledTimes(1)
+    expect(action.mock.calls[0][1].get('id')).toBe('42')
+  })
+
   it.each(['Compte', 'CSST', 'Direction', 'QR code'])('efface le refus pour %s sans le réafficher à la réouverture', async (type) => {
     const utilisateur = userEvent.setup()
     const erreur = `${type} cité par une ligne du journal. Désactivez-le plutôt.`

@@ -524,15 +524,15 @@ export function FormulaireDeclaration({
         {LIBELLES_ETAPES.map((libelle, index) => {
           const numero = index + 1
           return (
-            <li key={libelle} className="flex-1">
-              <div
-                className={`h-1 rounded-full transition-colors duration-200 ${
-                  numero <= etape ? 'bg-primary' : 'bg-secondary-100'
-                }`}
-              />
+            <li key={libelle} className="min-w-0 flex-1" aria-current={numero === etape ? 'step' : undefined}>
+              <div className="h-1.5 overflow-hidden rounded-full bg-secondary-100" aria-hidden>
+                <div className={`h-full origin-left rounded-full bg-primary-700 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${
+                  numero <= etape ? 'scale-x-100' : 'scale-x-0'
+                }`} />
+              </div>
               <span
                 className={`mt-1 block text-caption ${
-                  numero === etape ? 'text-secondary-900' : 'text-secondary-400'
+                  numero === etape ? 'font-semibold text-primary-800' : 'text-muted-foreground'
                 } hidden sm:block`}
               >
                 {libelle}

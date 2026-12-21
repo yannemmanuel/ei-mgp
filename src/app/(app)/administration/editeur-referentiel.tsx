@@ -244,10 +244,10 @@ export function EditeurReferentiel({
       )}
 
       <Dialog open={edition !== null} onOpenChange={(open) => { if (!open && !enCours) setEdition(null); }}>
-      {edition !== null && <DialogContent className="max-w-3xl p-0">
+      {edition !== null && <DialogContent className="max-w-3xl p-0" closeLabel="Fermer le formulaire" closeDisabled={enCours}>
         <DialogTitle className="sr-only">{edition.id === "" ? libelleCreation : "Modifier une entrée"}</DialogTitle>
-        <Card className="border-primary-200 shadow-lg shadow-secondary-900/5">
-          <CardHeader className="border-b border-primary-100 bg-gradient-to-r from-primary-50 to-white py-4">
+        <Card className="min-h-0 max-h-[calc(100dvh-2rem)] border-primary-200 shadow-lg shadow-secondary-900/5">
+          <CardHeader className="border-b border-primary-100 bg-gradient-to-r from-primary-50 to-white py-4 pr-14">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-primary-700 ring-1 ring-primary-100">
@@ -269,19 +269,9 @@ export function EditeurReferentiel({
                   </p>
                 </div>
               </div>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                onClick={() => setEdition(null)}
-                aria-label="Fermer le formulaire"
-                disabled={enCours}
-              >
-                <X className="h-4 w-4" />
-              </Button>
             </div>
           </CardHeader>
-          <CardContent className="pt-5">
+          <CardContent className="min-h-0 flex-1 overflow-y-auto pt-5">
             <form action={envoyer} className="space-y-4">
               <input type="hidden" name="id" value={edition.id} />
 

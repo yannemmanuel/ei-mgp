@@ -75,8 +75,8 @@ export function BarreLaterale({
                     <span
                       aria-hidden
                       className={cn(
-                        "absolute left-0 h-5 w-1 rounded-full transition-all duration-200",
-                        actif ? "bg-primary-600" : "bg-transparent",
+                        "absolute left-0 h-5 w-1 rounded-full transition-[scale,background-color] duration-200 ease-out",
+                        actif ? "bg-primary-600" : "bg-transparent motion-safe:scale-y-0",
                       )}
                     />
                     <div
@@ -84,7 +84,7 @@ export function BarreLaterale({
                         "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-150",
                         actif
                           ? "bg-primary-100 text-primary-800"
-                          : "bg-secondary-50 text-secondary-500 group-hover:bg-secondary-100 group-hover:text-secondary-800",
+                          : "bg-secondary-50 text-secondary-500 group-hover:bg-primary-50 group-hover:text-primary-800 group-focus-visible:text-primary-800",
                       )}
                     >
                       <Icone className="h-4 w-4" aria-hidden />

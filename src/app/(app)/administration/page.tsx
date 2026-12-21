@@ -296,13 +296,13 @@ export default async function PageAdministration() {
                     href={entree.href}
                     className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
-                    <Card className="h-full p-5 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary-200 group-hover:shadow-md">
+                    <Card className="h-full p-5 transition-[translate,border-color,box-shadow] duration-200 motion-safe:group-hover:-translate-y-0.5 group-hover:border-primary-200 group-hover:shadow-md">
                       <div className="flex items-start justify-between gap-3">
                         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700 ring-1 ring-primary-100">
                           <Icone className="h-5 w-5" aria-hidden />
                         </span>
                         <ChevronRight
-                          className="mt-1 h-4 w-4 shrink-0 text-secondary-300 transition-transform group-hover:translate-x-1 group-hover:text-primary-600"
+                          className="mt-1 h-4 w-4 shrink-0 text-secondary-300 transition motion-safe:group-hover:translate-x-1 group-hover:text-primary-600"
                           aria-hidden
                         />
                       </div>

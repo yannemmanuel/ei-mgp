@@ -51,18 +51,6 @@ describe('Le moteur de suppression est branché', () => {
     ).toEqual([])
   })
 
-  it('demande confirmation plutôt que d’effacer au premier clic', () => {
-    /*
-      Une suppression ne s'annule pas. La seule chose qui la rattrape est de ne pas l'avoir
-      déclenchée par mégarde sur la ligne d'à côté — d'où deux gestes, et un libellé qui NOMME ce
-      qui va disparaître.
-    */
-    const bouton = readFileSync(join(ADMIN, 'bouton-supprimer.tsx'), 'utf8')
-
-    expect(bouton, 'le bouton efface au premier clic').toContain('arme')
-    expect(bouton, 'la confirmation ne nomme pas ce qui disparaît').toContain('Supprimer « {nom} »')
-  })
-
   it('⚠️ affiche le motif du refus, qui porte la moitié utile', () => {
     // Le refus nomme ce qui cite la ligne — « 30 dossiers » — et renvoie vers la désactivation.
     // L'avaler laisserait l'administrateur devant un bouton qui ne fait rien.

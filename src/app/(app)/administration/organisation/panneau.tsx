@@ -128,7 +128,7 @@ export function PanneauOrganisation({
       </div>
 
       <Dialog open={creation !== null || siteEnEdition !== null || directionEnEdition !== null} onOpenChange={(open) => { if (!open) fermer(); }}>
-      {(creation !== null || siteEnEdition !== null || directionEnEdition !== null) && <DialogContent className="max-w-3xl p-0">
+      {(creation !== null || siteEnEdition !== null || directionEnEdition !== null) && <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto p-0">
       <DialogTitle className="sr-only">{creation === "site" ? "Ajouter un CSST" : creation === "direction" ? "Ajouter une direction" : siteEnEdition ? `Modifier ${siteEnEdition.libelle}` : `Modifier ${directionEnEdition?.libelle ?? "une direction"}`}</DialogTitle>
       {creation === "site" && <FormulaireSite onFermer={fermer} />}
       {/*

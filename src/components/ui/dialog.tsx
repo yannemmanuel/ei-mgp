@@ -26,8 +26,10 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
 function DialogContent({
   className,
   children,
+  closeDisabled = false,
+  closeLabel = "Fermer",
   ...props
-}: DialogPrimitive.Popup.Props) {
+}: DialogPrimitive.Popup.Props & { closeDisabled?: boolean; closeLabel?: string }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop
@@ -38,7 +40,7 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           // Sur téléphone, la fenêtre occupe presque tout l'écran et défile ; au-delà, elle se centre.
-          "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-popover text-sm text-popover-foreground shadow-2xl transition duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-popover text-sm text-popover-foreground shadow-2xl transition duration-200 ease-out motion-safe:data-ending-style:scale-[0.985] data-ending-style:opacity-0 motion-safe:data-starting-style:scale-[0.985] data-starting-style:opacity-0",
           className
         )}
         {...props}
@@ -47,11 +49,11 @@ function DialogContent({
         <DialogPrimitive.Close
           data-slot="dialog-close"
           render={
-            <Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />
+            <Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" disabled={closeDisabled} aria-label={closeLabel} />
           }
         >
           <XIcon />
-          <span className="sr-only">Fermer</span>
+          <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
@@ -62,7 +64,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-1 border-b border-border px-6 pt-6 pb-4 pr-12", className)}
+      className={cn("flex shrink-0 flex-col gap-1 border-b border-border px-4 pt-5 pb-4 pr-16 sm:pl-6 [overflow-wrap:anywhere]", className)}
       {...props}
     />
   )
@@ -82,7 +84,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex justify-end gap-2 border-t border-border bg-muted/30 px-6 py-3", className)}
+      className={cn("flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-4 sm:px-6 py-3", className)}
       {...props}
     />
   )

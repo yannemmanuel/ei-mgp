@@ -15,7 +15,7 @@ export function EnTetePage({
   actions?: ReactNode;
 }) {
   return (
-    <header className="space-y-3 pb-2">
+    <header className="apparition-courte space-y-3 pb-2">
       {mailles && mailles.length > 0 && <FilAriane mailles={mailles} />}
 
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">

@@ -18,6 +18,28 @@ const MODEL_TYPE_USER = MODELES.utilisateur
 
 type Acteur = { id: bigint }
 
+export async function changerActiviteCompte(acteur: Acteur, id: bigint, actif: boolean) {
+  if (id === acteur.id) throw new ErreurWorkflow('Vous ne pouvez pas modifier votre propre accès.')
+
+  await prisma.$transaction(async (tx) => {
+    const resultat = await tx.users.updateMany({
+      where: { id, actif: !actif },
+      data: { actif, updated_at: new Date() },
+    })
+    if (!resultat.count) {
+      throw new ErreurWorkflow('Ce compte a déjà changé d’état ou n’existe plus. Actualisez la liste.')
+    }
+    await journaliser({
+      action: 'user.modifie',
+      acteurId: acteur.id,
+      auditableType: MODELES.utilisateur,
+      auditableId: String(id),
+      anciennes: { actif: !actif },
+      nouvelles: { actif },
+    }, tx)
+  })
+}
+
 export type DonneesUtilisateur = {
   name: string
   email: string

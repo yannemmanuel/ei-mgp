@@ -73,10 +73,10 @@ export async function journaliser(params: {
   auditableId?: string | null;
   anciennes?: ValeursAudit | null;
   nouvelles?: ValeursAudit | null;
-}): Promise<void> {
+}, db: Pick<Prisma.TransactionClient, "audit_logs"> = prisma): Promise<void> {
   const contexte = await contexteRequete();
 
-  await prisma.audit_logs.create({
+  await db.audit_logs.create({
     data: {
       user_id: params.acteurId ?? null,
       action: params.action,

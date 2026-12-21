@@ -256,7 +256,7 @@ function FileActions({
                   href={`/dossiers/${d.id}`}
                   className="flex min-h-16 items-center gap-3 px-5 py-3 transition-colors hover:bg-primary-50/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary-100 text-xs font-bold text-secondary-600 group-hover:bg-primary-100 group-hover:text-primary-800">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary-100 text-xs font-bold text-secondary-600 transition-colors group-hover:bg-primary-100 group-hover:text-primary-800">
                     {index + 1}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -271,7 +271,7 @@ function FileActions({
                     {d.statuts_dossier.libelle_interne}
                   </EtiquetteStatut>
                   <ChevronRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary-700"
+                    className="h-4 w-4 shrink-0 text-muted-foreground transition motion-safe:group-hover:translate-x-0.5 group-hover:text-primary-700"
                     aria-hidden
                   />
                 </Link>
@@ -364,7 +364,7 @@ function BandeUrgences({
         >
           <Card
             className={cn(
-              'h-full p-5 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+              'h-full p-5 rounded-2xl transition-[translate,border-color,box-shadow] duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md',
               carte.grave
                 ? 'border-destructive/30 bg-linear-to-br from-rose-50/70 via-card to-rose-50/20 hover:border-destructive/50 shadow-xs'
                 : 'border-border/80 bg-linear-to-br from-card via-card to-secondary-50/40 hover:border-primary/40 shadow-xs'
@@ -1075,7 +1075,7 @@ function CompteurActionnable({
       )}
     >
       {contenu}
-      <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary transition-transform group-hover:translate-x-0.5">
+      <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary transition motion-safe:group-hover:translate-x-0.5">
         Voir la liste
         <ArrowRight className="h-3 w-3" aria-hidden />
       </span>

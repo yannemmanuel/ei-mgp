@@ -5,6 +5,7 @@ import { aPermission } from '@/server/authz'
 import { ErreurWorkflow } from '@/server/services/dossier/workflow'
 import {
   enregistrerUtilisateur,
+  changerActiviteCompte,
   regenererMotDePasse,
 } from '@/server/services/administration/utilisateurs'
 import { envoyerIdentifiants } from '@/server/services/administration/courriel-identifiants'
@@ -46,6 +47,23 @@ const texte = (donnees: FormData, cle: string): string => String(donnees.get(cle
 function identifiant(donnees: FormData, cle: string): bigint | null {
   const brut = texte(donnees, cle)
   return brut === '' ? null : BigInt(brut)
+}
+
+export async function actionChangerActivite(id: string, actif: boolean): Promise<EtatCompte> {
+  const acteur = await utilisateurCourant()
+  if (!acteur || !aPermission(acteur, 'users.manage')) return { erreur: REFUS }
+  if (typeof id !== 'string' || !/^[1-9]\d{0,18}$/.test(id) || typeof actif !== 'boolean') {
+    return { erreur: 'Compte ou état invalide.' }
+  }
+  try {
+    await changerActiviteCompte(acteur, BigInt(id), actif)
+  } catch (erreur) {
+    if (erreur instanceof ErreurWorkflow) return { erreur: erreur.message }
+    console.error('Modification de l’accès impossible', erreur)
+    return { erreur: 'Impossible de modifier l’accès. Actualisez la liste et réessayez.' }
+  }
+  revaliderComptes()
+  return { succes: actif ? 'Compte réactivé.' : 'Compte désactivé.' }
 }
 
 export async function actionEnregistrerCompte(

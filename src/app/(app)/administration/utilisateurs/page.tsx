@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic'
 export default async function PageComptes({
   searchParams,
 }: PageProps<'/administration/utilisateurs'>) {
-  await exigerPermission('users.manage')
+  const acteur = await exigerPermission('users.manage')
 
   const parametres = await searchParams
   const brut = parametres.q
@@ -64,6 +64,7 @@ export default async function PageComptes({
       pagination={{ total: resultat.total, actifs: resultat.actifs, desactives: resultat.desactives, page: resultat.page, pages: resultat.pages }}
       comptes={comptes.map((c) => ({
         id: String(c.id),
+        estMoi: c.id === acteur.id,
         name: c.name,
         email: c.email,
         matricule: c.matricule ?? '',
